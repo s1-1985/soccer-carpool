@@ -1,6 +1,8 @@
 // 会場の天気: 活動する時間帯（出発・開始〜終了、未設定なら日中）の天気・降水確率で表示する
 import fs from 'fs';
-import { put, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, watchErrors } from './lib.mjs';
+import { put, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, watchErrors, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」をテストを書いたころ（2026-10-17）に合わせる
+fakeToday('2026-10-17');
 const WX = new URL('./wx/', import.meta.url).pathname;
 await wipe();
 const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
