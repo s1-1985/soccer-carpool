@@ -72,7 +72,7 @@ Firebase Console → Firestore → `teams/fc-ojima/users` に手動でドキュ�
 
 ## E2E テスト（`tests/e2e/`。詳しくは `tests/e2e/README.md`）
 
-Firebase エミュレータ＋Playwright で画面を実際に操作して確かめるテスト一式（48ファイル・701項目。2026-10-24 時点ですべて PASS）。
+Firebase エミュレータ＋Playwright で画面を実際に操作して確かめるテスト一式（53ファイル・761項目。2026-12-03 時点ですべて PASS）。
 本番には配信しない（`firebase.json` の hosting の ignore に `tests/**`）。
 ```bash
 cd tests/e2e
@@ -80,6 +80,7 @@ cd tests/e2e
 ./emulators.sh > emu.log 2>&1 &  # 「All emulators ready」まで待つ
 ./run-all.sh r1                  # 一式（40分ほど）。結果は r1-summary.txt
 ```
+予定の日付を固定するテストは、ファイルの先頭で `fakeToday('YYYY-MM-DD')`（`lib.mjs`）を呼んで画面の「今日」をその日に合わせる（日付が過ぎると今後の予定だけを出す画面で落ちる。2026-12-03 に5ファイルが落ちていた）。
 以前のテストはセッションの scratchpad にしかなく、セッションが終わると消えていた。新しいテストもこのフォルダに置き、`run-all.sh` に足す。
 
 ## ローカルで画面を触る（エミュレータ使用）
