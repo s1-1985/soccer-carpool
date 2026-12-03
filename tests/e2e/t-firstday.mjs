@@ -174,12 +174,12 @@ const att = async (ev) => { const d = await get(`${T}/eventData/${ev}`); return 
   await page.waitForSelector('#my-events-list .me-kid-row', { timeout: 8000 });
   const cards = await page.evaluate(() => [...document.querySelectorAll('#my-events-list .me-card')].map(c => c.querySelector('.me-title').textContent + '|' + [...c.querySelectorAll('.me-kid-row')].map(r => r.querySelector('.me-kid').textContent + '|' + [...r.querySelectorAll('.me-ans-btn.is-on')].map(b => b.textContent).join('')).join(';')));
   chk('参加予定のカードでも子どもごとに「参加／不参加」（答えた方が塗られる）', cards[0] === '笠懸カップ|小川 悠真|参加' && cards[1] === '練習|小川 悠真未回答|', JSON.stringify(cards));
-  await page.locator('#my-events-list .me-card', { hasText: '練習' }).locator('.me-ans-absent').tap();
-  await page.waitForFunction(() => { const c = [...document.querySelectorAll('#my-events-list .me-card')].find(x => /練習/.test(x.textContent)); return c && c.classList.contains('me-all-absent') && c.querySelector('.me-ans-absent.is-on'); }, null, { timeout: 10000 });
+  await page.locator('#my-events-list .me-card', { hasText: '練習' }).locator('.me-ans-absent[data-status]').tap();
+  await page.waitForFunction(() => { const c = [...document.querySelectorAll('#my-events-list .me-card')].find(x => /練習/.test(x.textContent)); return c && c.classList.contains('me-all-absent') && c.querySelector('.me-ans-absent.is-on[data-status]'); }, null, { timeout: 10000 });
   a = await att(E2);
   chk('「不参加」にしても予定は消えず（薄く出る）、答え直せる', a['小川 悠真'] === 'absent', JSON.stringify(a));
-  await page.locator('#my-events-list .me-card', { hasText: '練習' }).locator('.me-ans-present').tap();
-  await page.waitForFunction(() => { const c = [...document.querySelectorAll('#my-events-list .me-card')].find(x => /練習/.test(x.textContent)); return c && !c.classList.contains('me-all-absent') && c.querySelector('.me-ans-present.is-on'); }, null, { timeout: 10000 });
+  await page.locator('#my-events-list .me-card', { hasText: '練習' }).locator('.me-ans-present[data-status]').tap();
+  await page.waitForFunction(() => { const c = [...document.querySelectorAll('#my-events-list .me-card')].find(x => /練習/.test(x.textContent)); return c && !c.classList.contains('me-all-absent') && c.querySelector('.me-ans-present.is-on[data-status]'); }, null, { timeout: 10000 });
   chk('答え直すと保存される', (await att(E2))['小川 悠真'] === 'present', '');
   const changes = await page.evaluate(() => document.getElementById('my-events-changes').textContent);
   chk('自分で答えた分は「前回から変わった点」に出ない', !/参加がなくなりました/.test(changes), changes);
