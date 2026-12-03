@@ -1,5 +1,7 @@
 // 7巡目: メンバー名の変更が予定・出欠・配車に反映される
-import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T } from './lib.mjs';
+import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」を合わせておく（2026-12-03 に通ることを確かめた）
+fakeToday('2026-12-03');
 await wipe();
 await put(`${T}/members/k1`, { name: '高橋 翔', role: 'player', grade: '4', birth: '2016-05-05' });
 await put(`${T}/members/f1`, { name: '高橋 父', role: 'father', childrenIds: ['k1'] });

@@ -1,5 +1,7 @@
 // 6巡目: 配車管理の下部固定バーが画面からはみ出さない
-import { put, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T } from './lib.mjs';
+import { put, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」を合わせておく（2026-12-03 に通ることを確かめた）
+fakeToday('2026-12-03');
 await wipe();
 await put(`${T}/events/n1`, { title: 'バー確認', date: '2026-12-13', type: 'game', target: [] });
 await put(`${T}/eventData/n1`, { carRegistrations: [{ parent: '父', canDrive: 'both', frontSeat: 1, middleSeat: 2, backSeat: 0 }] });

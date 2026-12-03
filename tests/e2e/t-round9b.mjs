@@ -1,5 +1,7 @@
 // 9巡目(b): 出欠ページの「参加者を追加」で学年外の選手を加えたとき
-import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T } from './lib.mjs';
+import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」を合わせておく（2026-12-03 に通ることを確かめた）
+fakeToday('2026-12-03');
 await wipe();
 await put(`${T}/members/p3`, { name: '三年さん', role: 'player', grade: '3' });
 await put(`${T}/members/p2`, { name: '二年すけっと', role: 'player', grade: '2' });
