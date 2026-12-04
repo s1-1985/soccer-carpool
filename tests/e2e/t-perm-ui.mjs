@@ -46,7 +46,7 @@ const pageOverflow = () => document.documentElement.scrollWidth > document.docum
   await page.tap('#admin-tab');
   await page.waitForSelector('#pending-users-list .pending-card', { timeout: 10000 });
   const tiles = await page.evaluate(() => [...document.querySelectorAll('#admin .admin-tile')].filter(b => b.style.display !== 'none').map(b => b.id));
-  chk('役員の管理タブに「権限の設定」が出る（初期値ではほかのボタンも全部）', tiles.length === 10 && tiles.includes('btn-permissions') && tiles.includes('btn-weekend'), JSON.stringify(tiles));
+  chk('役員の管理タブに「権限の設定」が出る（初期値ではほかのボタンも全部）', tiles.length === 11 && tiles.includes('btn-permissions') && tiles.includes('btn-weekend'), JSON.stringify(tiles));
   const ap = await page.evaluate(() => [...document.querySelector('#pending-users-list .pending-card .pending-role-select').options].map(o => o.textContent + (o.selected ? '*' : '')));
   chk('承認カードの役割は、役員が付けられるものだけ（保護者・役員）。コーチの申請でも初期値は保護者', JSON.stringify(ap) === JSON.stringify(['保護者*', '役員']), JSON.stringify(ap));
   await page.tap('#btn-all-users');

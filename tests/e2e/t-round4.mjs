@@ -153,7 +153,7 @@ p5.on('dialog', d => d.accept());
 await p5.goto(BASE + '/hub/index.html');
 await p5.waitForFunction(() => window.FCOjima && FCOjima.Hub && FCOjima.Hub._eventsUnsub, null, { timeout: 30000 });
 await p5.waitForTimeout(800);
-await p5.evaluate(() => { document.querySelector('.tablinks[onclick*="venues"]').click(); FCOjima.Hub.Venues.openAddVenueModal('v1'); });
+await p5.evaluate(() => { FCOjima.UI.openModal('venues-modal'); FCOjima.Hub.Venues.openAddVenueModal('v1'); });
 await p5.fill('#venue-name', '新グラウンド');
 await p5.click('#venue-form button[type="submit"]');
 await p5.waitForTimeout(1500);

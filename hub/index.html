@@ -320,7 +320,6 @@
             <button class="tablinks" id="my-events-tab" onclick="FCOjima.UI.openTab(event, 'my-events')" style="display:none;">参加予定<span class="tab-badge" id="my-events-badge"></span></button>
             <button class="tablinks" id="notifications-tab" onclick="FCOjima.UI.openTab(event, 'notifications')">連絡事項<span class="tab-badge" id="notif-badge"></span></button>
             <button class="tablinks" onclick="FCOjima.UI.openTab(event, 'members')">メンバー</button>
-            <button class="tablinks" onclick="FCOjima.UI.openTab(event, 'venues')">会場登録</button>
             <button class="tablinks" id="admin-tab" onclick="FCOjima.UI.openTab(event, 'admin')" style="display:none;">管理<span class="tab-badge" id="admin-badge"></span></button>
         </div>
     </div>
@@ -459,23 +458,7 @@
             </div>
         </div>
 
-        <!-- 会場登録タブ -->
-        <div id="venues" class="tabcontent">
-            <div class="venue-search-filter">
-                <div class="venue-search">
-                    <input type="text" id="venue-search" placeholder="会場名で検索..." class="form-control">
-                </div>
-            </div>
-            
-            <h2>会場一覧</h2>
-            <div id="venues-list" class="venues-list">
-                <!-- 会場リストがJSで動的に生成される -->
-            </div>
-            <div class="action-buttons">
-                <button id="add-venue">会場を追加</button>
-                <button id="venues-logs" class="secondary-button">ログを表示</button>
-            </div>
-        </div>
+        <!-- 会場登録は管理タブの「会場」から開く（venues-modal。2026-12-04 ユーザー指示「会場登録は管理の中へ」） -->
 
         <!-- 管理タブ（監督・コーチ・役員・管理者のみ表示） -->
         <div id="admin" class="tabcontent">
@@ -505,6 +488,7 @@
                     <button id="btn-driver-stats" type="button" class="admin-tile"><span class="admin-tile-icon" aria-hidden="true">🚗</span><span class="admin-tile-body"><b>送迎回数</b><small>保護者ごとの運転の回数</small></span></button>
                     <button id="btn-attendance-rate" type="button" class="admin-tile"><span class="admin-tile-icon" aria-hidden="true">📊</span><span class="admin-tile-body"><b>選手の参加率</b><small>選手ごとの参加の割合</small></span></button>
                     <button id="btn-duty-groups" type="button" class="admin-tile"><span class="admin-tile-icon" aria-hidden="true">🔔</span><span class="admin-tile-body"><b>当番グループ設定</b><small>当番の組と予定への割り当て</small></span></button>
+                    <button id="btn-venues" type="button" class="admin-tile" onclick="FCOjima.UI.openModal('venues-modal')"><span class="admin-tile-icon" aria-hidden="true">📍</span><span class="admin-tile-body"><b>会場</b><small>会場の登録・住所・地図</small></span></button>
                     <button id="btn-luggage-settings" type="button" class="admin-tile"><span class="admin-tile-icon" aria-hidden="true">📦</span><span class="admin-tile-body"><b>荷物設定</b><small>共用の荷物（ボール・テントなど）</small></span></button>
                     <button id="btn-permissions" type="button" class="admin-tile"><span class="admin-tile-icon" aria-hidden="true">🔐</span><span class="admin-tile-body"><b>権限の設定</b><small>役割ごとに使える機能・役割のきまり</small></span></button>
                 </div>
@@ -789,6 +773,26 @@
     </div>
 
     <!-- 会場選択モーダル -->
+    <!-- 会場の一覧（管理タブの「会場」から。会場の追加・編集の画面はこの上に重なる＝このあとに置く） -->
+    <div id="venues-modal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>会場一覧</h2>
+            <div class="venue-search-filter">
+                <div class="venue-search">
+                    <input type="text" id="venue-search" placeholder="会場名で検索..." class="form-control">
+                </div>
+            </div>
+            <div id="venues-list" class="venues-list">
+                <!-- 会場リストがJSで動的に生成される -->
+            </div>
+            <div class="action-buttons">
+                <button id="add-venue">会場を追加</button>
+                <button id="venues-logs" class="secondary-button">ログを表示</button>
+            </div>
+        </div>
+    </div>
+
     <div id="venue-select-modal" class="modal">
         <div class="modal-content">
             <span class="close">&times;</span>
@@ -964,7 +968,7 @@
     <script src="../js/common/holidays.js?v=20261018c"></script>
     <script src="../js/common/weather.js?v=20261120a"></script>
     <script src="../js/common/checklist.js?v=20261016c"></script>
-    <script src="../js/common/playermove.js?v=20261204a"></script>
+    <script src="../js/common/playermove.js?v=20261204b"></script>
     <script src="../js/common/eventfiles.js?v=20261120a"></script>
 
     <!-- HUBページ用モジュール -->
@@ -994,14 +998,6 @@
                     floatingButton.onclick = function(e) {
                         e.preventDefault();
                         FCOjima.Hub.Members.openAddMemberModal();
-                    };
-                } else if (this.textContent === '会場登録' && can('venues')) {
-                    floatingButton.style.display = 'flex';
-                    floatingButton.className = 'add-venue-button';
-                    floatingButton.title = '会場を追加';
-                    floatingButton.onclick = function(e) {
-                        e.preventDefault();
-                        FCOjima.Hub.Venues.openAddVenueModal();
                     };
                 } else {
                     floatingButton.style.display = 'none';

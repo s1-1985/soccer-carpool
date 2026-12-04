@@ -104,7 +104,7 @@ async function openHub(email, name, device = 'iPhone 13') {
   await put(`${T}/venues/${encodeURIComponent("x');window.__venueXss=1;//")}`, { name: '細工の会場', address: '' }).catch(() => {});
   const vx = await page.evaluate(async () => {
     FCOjima.Hub.venues = (FCOjima.Hub.venues || []).concat([{ id: "x');window.__venueXss=1;//", name: '細工の会場', address: '' }]);
-    document.querySelector('.tablinks[onclick*="venues"]').click();
+    FCOjima.UI.openModal('venues-modal');
     FCOjima.Hub.Venues.renderVenueList();
     const card = [...document.querySelectorAll('.venue-card')].find(c => /細工の会場/.test(c.textContent));
     const hasOnclick = !!card.querySelector('[onclick]');
