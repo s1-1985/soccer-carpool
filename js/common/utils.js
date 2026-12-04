@@ -701,10 +701,16 @@ FCOjima.Utils = FCOjima.Utils || {};
      */
     Utils.seatNeeders = function(eventData, coachMembers) {
         var attendance = (eventData && eventData.attendance) || [];
-        var driverNames = new Set(Utils.availableCars(eventData).map(function(c) { return c.parent; }));
+        // 名前は空白などの違いを無視して照合する（運転手が「小川恵」で出欠が「小川 恵」だと、運転する人を
+        // 「席が要る人」に数え、割り当てがいつまでも終わらない表示になっていた。2026-12-04）
+        var N = Utils.normalizeName;
+        var driverNames = new Set(Utils.availableCars(eventData).map(function(c) { return N(c.parent); }));
         var absentNames = attendance.filter(function(a) { return a && a.status === 'absent'; }).map(function(a) { return a.name; });
-        var need = [];
-        var add = function(n) { if (n && !driverNames.has(n) && need.indexOf(n) === -1) need.push(n); };
+        var need = [], needKeys = [];
+        var add = function(n) {
+            var k = N(n);
+            if (n && k && !driverNames.has(k) && needKeys.indexOf(k) === -1) { need.push(n); needKeys.push(k); }
+        };
         attendance.forEach(function(a) { if (a && a.status === 'present') add(a.name); });
         (coachMembers || []).forEach(function(m) { if (m && absentNames.indexOf(m.name) === -1) add(m.name); });
         Utils.driverPool(eventData).forEach(add);
@@ -801,7 +807,10 @@ FCOjima.Utils = FCOjima.Utils || {};
             cars: cars.length,
             seats: seats,
             need: need.length,
-            assigned: need.filter(function(n) { return seated.has(n); }).length
+            assigned: (function() {
+                var keys = new Set(); seated.forEach(function(n) { keys.add(Utils.normalizeName(n)); });
+                return need.filter(function(n) { return keys.has(Utils.normalizeName(n)); }).length;
+            })()
         };
     };
 })();
