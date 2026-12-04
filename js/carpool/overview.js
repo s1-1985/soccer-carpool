@@ -963,7 +963,7 @@ FCOjima.Carpool.Overview = FCOjima.Carpool.Overview || {};
                 list.appendChild(row);
             }
         } catch(e) {
-            list.innerHTML = '<p style="color:#c00;font-size:12px;">読み込みエラー: ' + e.message + '</p>';
+            list.innerHTML = '<p style="color:#c00;font-size:12px;">読み込みエラー: ' + FCOjima.UI.escapeHTML(String(e && e.message || e)) + '</p>';
             console.error('ファイル読み込みエラー:', e);
         }
     };

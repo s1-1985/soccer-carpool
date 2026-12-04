@@ -189,7 +189,7 @@ FCOjima.Hub.Admin = FCOjima.Hub.Admin || {};
                 el.appendChild(Admin.createPendingCard(u));
             });
         } catch(e) {
-            el.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + e.message + '</p>';
+            el.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + FCOjima.UI.escapeHTML(String(e && e.message || e)) + '</p>';
         }
     };
 
@@ -617,7 +617,7 @@ FCOjima.Hub.Admin = FCOjima.Hub.Admin || {};
                 });
             }
         } catch(e) {
-            el.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + e.message + '</p>';
+            el.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + FCOjima.UI.escapeHTML(String(e && e.message || e)) + '</p>';
         }
     };
 
@@ -816,7 +816,7 @@ FCOjima.Hub.Admin = FCOjima.Hub.Admin || {};
 
             // 3. 各イベントの出欠データを並列取得
             var dataArr = await Promise.all(
-                targetEvents.map(function(ev) { return FCOjima.DB.loadEventData(ev.id); })
+                targetEvents.map(function(ev) { return FCOjima.DB.loadEventData(ev.id).catch(function() { return null; }); })
             );
 
             // 対象選手かどうか判定（共通ヘルパーに委譲。Utils.isTargetFor参照）。
@@ -1028,7 +1028,7 @@ FCOjima.Hub.Admin = FCOjima.Hub.Admin || {};
             }
 
         } catch(e) {
-            el.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + e.message + '</p>';
+            el.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + FCOjima.UI.escapeHTML(String(e && e.message || e)) + '</p>';
             console.error('出欠マトリクスエラー:', e);
         }
     };
@@ -1095,7 +1095,7 @@ FCOjima.Hub.Admin = FCOjima.Hub.Admin || {};
 
             // 2. 各イベントの車両登録を並列取得
             var dataArr = await Promise.all(
-                seasonEvents.map(function(ev) { return FCOjima.DB.loadEventData(ev.id); })
+                seasonEvents.map(function(ev) { return FCOjima.DB.loadEventData(ev.id).catch(function() { return null; }); })
             );
 
             // 3. parent名で運転回数を集計（canDrive!=='no'のみ）
@@ -1153,7 +1153,7 @@ FCOjima.Hub.Admin = FCOjima.Hub.Admin || {};
                 container.appendChild(zeroP);
             }
         } catch (e) {
-            container.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + e.message + '</p>';
+            container.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + FCOjima.UI.escapeHTML(String(e && e.message || e)) + '</p>';
             console.error('送迎貢献度の集計エラー:', e);
         }
     };
@@ -1229,7 +1229,7 @@ FCOjima.Hub.Admin = FCOjima.Hub.Admin || {};
                 container.appendChild(chip);
             });
         } catch (e) {
-            container.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + e.message + '</p>';
+            container.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + FCOjima.UI.escapeHTML(String(e && e.message || e)) + '</p>';
         }
     };
 
@@ -1282,7 +1282,7 @@ FCOjima.Hub.Admin = FCOjima.Hub.Admin || {};
             }
 
             var dataArr = await Promise.all(
-                doneEvents.map(function(ev) { return FCOjima.DB.loadEventData(ev.id); })
+                doneEvents.map(function(ev) { return FCOjima.DB.loadEventData(ev.id).catch(function() { return null; }); })
             );
 
             // 対象判定（共通ヘルパーに委譲。出欠マトリクスと完全に同じ定義。参加者から外した人は除く）
@@ -1347,7 +1347,7 @@ FCOjima.Hub.Admin = FCOjima.Hub.Admin || {};
                 container.appendChild(row);
             });
         } catch (e) {
-            container.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + e.message + '</p>';
+            container.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + FCOjima.UI.escapeHTML(String(e && e.message || e)) + '</p>';
             console.error('参加率の集計エラー:', e);
         }
     };
@@ -1421,7 +1421,7 @@ FCOjima.Hub.Admin = FCOjima.Hub.Admin || {};
                 container.appendChild(Admin._buildDutyGroupCard(group, candidates));
             });
         } catch (e) {
-            container.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + e.message + '</p>';
+            container.innerHTML = '<p style="color:#c00;">読み込みエラー: ' + FCOjima.UI.escapeHTML(String(e && e.message || e)) + '</p>';
             console.error('当番グループの読み込みエラー:', e);
         }
     };
