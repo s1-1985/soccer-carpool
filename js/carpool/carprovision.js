@@ -94,7 +94,13 @@ FCOjima.Carpool.CarProvision = FCOjima.Carpool.CarProvision || {};
      * 車両を登録
      */
     CarProvision.registerCar = function() {
-        const parentName = (document.getElementById('parentName').value || '').trim();
+        let parentName = (document.getElementById('parentName').value || '').trim();
+        // 名簿にいる大人は名簿の書き方で登録する（「小川恵」と入力しても「小川 恵」。書き方が違うと
+        // 座席割り当ての配置待ちに同じ人が2人出ていた。2026-12-04）
+        const rosterDriver = (FCOjima.Carpool.members || []).find(function(m) {
+            return m.role !== 'player' && parentName && FCOjima.Utils.normalizeName(m.name) === FCOjima.Utils.normalizeName(parentName);
+        });
+        if (rosterDriver) parentName = rosterDriver.name;
         const canDrive   = document.getElementById('canDrive').value;
         const frontSeat  = CarProvision._seats.frontSeat;
         const middleSeat = CarProvision._seats.middleSeat;

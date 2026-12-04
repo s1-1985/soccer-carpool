@@ -87,8 +87,9 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
             });
 
             // イベント対象者でフィルタリング（欠席者はgetEventFilteredMembers内で除外済み）
+            const assignedKeys = assignedPeople.map(app.Utils.normalizeName);
             const available = Assignment.getEventFilteredMembers().filter(function(m) {
-                return !assignedPeople.includes(m.name);
+                return !assignedKeys.includes(app.Utils.normalizeName(m.name));
             });
             available.push({ id: 'luggage', name: '荷物', role: 'other' });
 
@@ -315,15 +316,19 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         // 運転手として加わる人（選手は運転しないので除く。古いデータで選手名が運転者になっている場合）。
         // 車の持ち主・いまの運転手でなく、座席の割り当てで運転手にしたことだけで加わっている人は、
         // 配置待ちから外せるようにする（選び間違えた人が残り続けないように）
-        var existingNames3 = new Set(filtered.map(function(m) { return m.name; }));
+        // 名前は空白・全角半角などの違いを無視して照合する（車の提供で「小川恵」と登録された車の持ち主と、
+        // 名簿の「小川 恵」が配置待ちに2人出ていた。2026-12-04）
+        var N = app.Utils.normalizeName;
+        var existingNames3 = new Set(filtered.map(function(m) { return N(m.name); }));
         var keep = new Set(app.Carpool.carOwners().concat(Assignment._availableCars().map(function(c) { return c.parent; })));
         Assignment._removableDrivers = new Set();
         app.Carpool.driverPool().forEach(function(name) {
-            if (existingNames3.has(name)) return;
-            var dm = members.find(function(x) { return x.name === name; });
+            if (existingNames3.has(N(name))) return;
+            var dm = members.find(function(x) { return x.name === name; }) ||
+                members.find(function(x) { return x.role !== 'player' && N(x.name) === N(name); });
             if (dm && dm.role === 'player') return;
             filtered.push(dm || Assignment._manualPerson(name));
-            existingNames3.add(name);
+            existingNames3.add(N(name));
             if (!keep.has(name)) Assignment._removableDrivers.add(name);
         });
 
@@ -2742,8 +2747,10 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
             }
         });
 
+        // 名前の書き方の違い（空白など）は同じ人とみなす（運転席の「小川恵」と名簿の「小川 恵」）
+        const assignedKeys = assignedMembers.map(app.Utils.normalizeName);
         filteredMembers = filteredMembers.filter(m =>
-            !assignedMembers.includes(m.name)
+            !assignedKeys.includes(app.Utils.normalizeName(m.name))
         );
         
         // 重複排除（同じid/nameが複数ある場合）
@@ -2858,11 +2865,11 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         // 運転手名セット・車両数
         var carRegistrations = app.Carpool.appData.carRegistrations || [];
         var availableCars = carRegistrations.filter(function(c) { return c.canDrive !== 'no'; });
-        var driverNames = new Set(availableCars.map(function(c) { return c.parent; }));
+        var driverNames = new Set(availableCars.map(function(c) { return app.Utils.normalizeName(c.parent); }));
         var carCount = availableCars.length;
 
         // 参加人数（運転手除く）
-        var participantCount = eligibleAll.filter(function(m) { return !driverNames.has(m.name); }).length;
+        var participantCount = eligibleAll.filter(function(m) { return !driverNames.has(app.Utils.normalizeName(m.name)); }).length;
 
         // 座席数 = 乗車可能な席（運転手席と、車提供で登録した兄弟児などが乗る席を除く。参加人数にも
         // 兄弟児などは入らないので、同じ基準で比べる）
