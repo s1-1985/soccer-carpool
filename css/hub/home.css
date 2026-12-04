@@ -347,6 +347,7 @@ button.ps-toggle.is-locked, button.ps-toggle:disabled { opacity: .45; cursor: no
 .ba-row .b-title, .ba-row .b-memo { width: 100%; box-sizing: border-box; }
 .ba-row .b-grades { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
 .ba-row .b-grades label { display: inline-flex; align-items: center; gap: 3px; }
+.ba-row button.b-venue-pick { min-height: 38px; padding: 4px 10px; font-size: 13px; box-shadow: none; white-space: nowrap; }
 .ba-row .b-sm { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: #666; }
 .ba-row .b-sm input[type="time"] { width: 104px; }
 .ba-row button.b-del { margin-left: auto; min-height: 30px; padding: 2px 10px; background: #fff; color: #a3271b; border: 1px solid #f1b3ab; box-shadow: none; }

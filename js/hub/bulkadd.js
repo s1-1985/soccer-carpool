@@ -2,7 +2,7 @@
  * FC尾島ジュニア - 予定をまとめて追加（カレンダーの「まとめて追加」）
  *
  * 監督が LINE のノートに書いた週末の予定（「土曜 5年 渡良瀬 7時出発」「ほか全員 岩松」…）を、役員・コーチが1行ずつ入れる。
- * 1行が1つの予定: 日付（押すとカレンダーで選べる。週で区切らない）・タイトル・学年・会場・出発の時刻・メモ。
+ * 1行が1つの予定: 日付（押すとカレンダーで選べる。週で区切らない）・タイトル・学年・会場（「登録から選ぶ」で登録済みの会場の一覧）・出発の時刻・メモ。
  * 種類は「試合」、持ち物は種類の標準。保存するとそのままカレンダーに入る。
  * 保存のあとに「LINEで知らせる」で、作った予定の一覧と「参加予定」で答えるリンクの文を出せる（押さなければ何もしない）。
  * 2026-12-04: 「週末の段取り」の画面をやめて、予定を入れる部分だけをカレンダーに残した（handover.md）
@@ -86,6 +86,7 @@ FCOjima.Hub.BulkAdd = FCOjima.Hub.BulkAdd || {};
                     return '<label><input type="checkbox" value="' + esc(g) + '"' + (r.target.indexOf(g) !== -1 ? ' checked' : '') + '>' + esc(gradeLabel(g)) + '</label>';
                 }).join('') + '</div>' +
                 '<div class="ba-line"><input type="text" class="b-venue" list="ba-venues" placeholder="会場" value="' + esc(r.venue) + '">' +
+                (venues.length ? '<button type="button" class="b-venue-pick secondary-button">登録から選ぶ</button>' : '') +
                 '<label class="b-sm">出発<input type="time" class="b-dep" value="' + esc(r.departureTime) + '"></label></div>' +
                 '<input type="text" class="b-memo" placeholder="メモ（例: 結果次第）" maxlength="200" value="' + esc(r.memo) + '"></div>';
         }).join('');
@@ -113,6 +114,13 @@ FCOjima.Hub.BulkAdd = FCOjima.Hub.BulkAdd || {};
                 B._rows.splice(parseInt(b.closest('.ba-row').dataset.i, 10), 1);
                 if (!B._rows.length) B._rows = [blankRow()];
                 B.render();
+            });
+        });
+        body.querySelectorAll('.b-venue-pick').forEach(function(b) {
+            b.addEventListener('click', function() {
+                var input = b.closest('.ba-line').querySelector('.b-venue');
+                if (!(app.Hub.Venues && app.Hub.Venues.openVenueSelect)) return;
+                app.Hub.Venues.openVenueSelect(function(name) { input.value = name; });
             });
         });
         body.querySelector('.ba-save').addEventListener('click', function() { read(); B.save(); });

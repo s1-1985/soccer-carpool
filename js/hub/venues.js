@@ -313,7 +313,7 @@ FCOjima.Hub.Venues = FCOjima.Hub.Venues || {};
 
     /**
      * 会場選択モーダルを開く（イベント作成時）
-     * @param {string} target - 'venue' または 'meeting'
+     * @param {string|Function} target - 'venue' または 'meeting'。関数なら選んだ会場の名前を渡す（予定をまとめて追加の各行）
      */
     Venues.openVenueSelect = function(target) {
         var venues = app.Hub.venues || [];
@@ -333,7 +333,9 @@ FCOjima.Hub.Venues = FCOjima.Hub.Venues || {};
                 item.textContent = venue.name;
 
                 item.addEventListener('click', function() {
-                    if (target === 'venue') {
+                    if (typeof target === 'function') {
+                        target(venue.name);
+                    } else if (target === 'venue') {
                         var el = document.getElementById('event-venue');
                         if (el) el.value = venue.name;
                     } else if (target === 'meeting') {
@@ -347,6 +349,9 @@ FCOjima.Hub.Venues = FCOjima.Hub.Venues || {};
             });
         }
 
+        // まとめて追加の画面（あとから body に足すモーダル）より上に出す
+        var modal = document.getElementById('venue-select-modal');
+        if (modal) modal.style.zIndex = typeof target === 'function' ? '1050' : '';
         UI.openModal('venue-select-modal');
     };
 
