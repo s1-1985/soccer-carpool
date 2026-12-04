@@ -39,7 +39,8 @@ Vanilla JS + Firebase（Hosting/Firestore/Auth/Storage）。ビルド工程な�
   新しい機能を権限で絞るときは `js/common/permissions.js` の `FEATURES` と、`firestore.rules` の `permFeatures`・`parentFeatures`・`defaultPerm` を**両方**直す。
   管理タブ・登録済みユーザー・権限の設定を開けるかだけは `Auth.isManager()`（管理者・監督・コーチ・役員）。
   役割のきまり（監督は1人・任命と解任・管理者に対する操作は管理者だけ・ログの削除は管理者だけ）は設定では変えられない。詳細は handover.md
-- 監督の操作は増やさない（「週末の段取り」で 予定を出す・参加の調整 の2つだけ）。チームの週の流れと改善の考え方は handover.md の「週末の段取り」
+- 監督の操作は増やさない。予定は監督が LINE のノートに書き、役員・コーチがカレンダーの「まとめて追加」で入れる。監督に聞くこと（必要な人数など）も増やさない。
+  「週末の段取り」の画面は 2026-12-04 にユーザーの判断でやめた（handover.md の「「週末の段取り」をやめた」）
 - 画面を変えたら `tests/e2e/` の E2E テストを流す（下の「E2E テスト」）。表示を変えたらテストの期待値も直す（テストを消して通さない）
 
 ## Firestore ルール記述の注意点
@@ -72,7 +73,7 @@ Firebase Console → Firestore → `teams/fc-ojima/users` に手動でドキュ�
 
 ## E2E テスト（`tests/e2e/`。詳しくは `tests/e2e/README.md`）
 
-Firebase エミュレータ＋Playwright で画面を実際に操作して確かめるテスト一式（59ファイル・796項目。2026-12-04 時点ですべて PASS）。
+Firebase エミュレータ＋Playwright で画面を実際に操作して確かめるテスト一式（59ファイル・788項目。2026-12-04 時点ですべて PASS）。
 本番には配信しない（`firebase.json` の hosting の ignore に `tests/**`）。
 ```bash
 cd tests/e2e

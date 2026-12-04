@@ -51,7 +51,8 @@ await page.waitForSelector('.hh-week-row .hh-chip', { timeout: 30000 });
 await page.waitForTimeout(1200);
 const chips = await page.evaluate(() => [...document.querySelectorAll('.hh-week-row')].map(r => r.innerText.replace(/\s+/g, '')).join(' | '));
 chk('HUB の今週の予定の状況にも「帯同 鈴木コーチ」「割り当て 2/3」', /帯同鈴木コーチ/.test(chips) && /割り当て2\/3/.test(chips), chips);
-console.log('開いたままの画面の配置待ち:', JSON.stringify(wOpen));
+chk('開いたままの座席の割り当ての画面にも、決めた帯同指導者がその場で配置待ちに🧢付きで出る（開き直さなくてよい）',
+  wOpen.some(t => t === '🧢鈴木コーチ') && !wOpen.some(t => t.includes('佐藤')), JSON.stringify({ before: w0, open: wOpen }));
 chk('ページエラーなし', errs.filter(e => !/favicon|manifest|net::ERR|404/.test(e)).length === 0, errs.join(' | ').slice(0, 200));
 await ctx.close();
 await closeBrowser();

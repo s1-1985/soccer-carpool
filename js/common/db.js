@@ -757,6 +757,17 @@ FCOjima.DB = FCOjima.DB || {};
         return Array.isArray(ids) ? ids.map(String) : [];
     };
 
+    /**
+     * 1つの予定の担当の指導者の変化を見張る（配車の画面を開いたまま監督が指導者を決めたとき、その場で反映する）。
+     * 変わるたびに onChange(メンバーIDの配列) を呼ぶ。戻り値は見張りをやめる関数
+     */
+    DB.watchCoachAssignment = function(eventId, onChange, onError) {
+        return coachAssignmentsCol().doc(String(eventId)).onSnapshot(function(doc) {
+            const ids = doc.exists ? (doc.data() || {}).memberIds : null;
+            onChange(Array.isArray(ids) ? ids.map(String) : []);
+        }, function(e) { if (onError) onError(e); });
+    };
+
     /** 予定に指導者を付ける／外す（その1人だけ。同時に他の人が付けた分は消えない） */
     DB.setCoachAssigned = async function(eventId, memberId, on) {
         const op = on ? firebase.firestore.FieldValue.arrayUnion(String(memberId)) : firebase.firestore.FieldValue.arrayRemove(String(memberId));
