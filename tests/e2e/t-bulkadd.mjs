@@ -9,6 +9,8 @@ const D1 = day(3), D2 = day(40); // 40日先（週で区切らない）
 for (const [id, name, grade] of [['k1', '年長 一', '年長'], ['p31', '三年 太', '3'], ['p51', '五年 太', '5'], ['p61', '六年 太', '6']]) await put(`${T}/members/${id}`, { name, role: 'player', grade });
 const E0 = '1900000992001';
 await put(`${T}/events/${E0}`, { title: '岩松', date: day(2), type: 'game', target: ['3'] });
+await put(`${T}/venues/v1`, { name: '岩松グラウンド', address: '群馬県太田市' });
+await put(`${T}/venues/v2`, { name: 'みどり市人工芝', address: '群馬県みどり市' });
 await makeUser('officer@example.com', '役員 一郎', 'officer');
 await makeUser('ogawa@example.com', '小川 恵', 'parent', { childrenIds: ['p31'] });
 
@@ -44,6 +46,17 @@ async function openHub(email, name, url = '/hub/index.html') {
   await r1.locator('.b-date').fill(D1);
   await r1.locator('.b-title').fill('渡良瀬');
   await r1.locator('.b-grades input[value="5"]').check();
+  // 会場は登録済みの一覧から選べる（予定の編集と同じ「会場を選択」）
+  await r1.locator('.b-venue-pick').click();
+  await page.waitForSelector('#venue-select-modal .list-item', { timeout: 5000 });
+  const pick = await page.evaluate(() => {
+    const m = document.getElementById('venue-select-modal'), b = document.getElementById('bulk-add-modal');
+    return { items: [...m.querySelectorAll('.list-item')].map(i => i.textContent), onTop: parseInt(getComputedStyle(m).zIndex, 10) > parseInt(getComputedStyle(b).zIndex, 10) };
+  });
+  chk('「登録から選ぶ」で登録済みの会場の一覧が、まとめて追加の画面より上に出る', pick.items.join(',') === 'みどり市人工芝,岩松グラウンド' && pick.onTop, JSON.stringify(pick));
+  await page.click('#venue-select-modal .list-item:has-text("岩松グラウンド")');
+  await page.waitForTimeout(200);
+  chk('選んだ会場がその行の会場に入り、一覧は閉じる', (await r1.locator('.b-venue').inputValue()) === '岩松グラウンド' && await page.evaluate(() => getComputedStyle(document.getElementById('venue-select-modal')).display === 'none'));
   await r1.locator('.b-venue').fill('渡良瀬');
   await r1.locator('.b-dep').fill('07:00');
   await page.click('.ba-addrow');
