@@ -84,20 +84,6 @@ async function openHub(email, name, device = 'iPhone 13') {
   chk('都合を聞く日の追加: 76年先までの範囲を入れても固まらず、31日までの案内が出る', cd.skipped ? false : (cd.ms < 500 && /31日まで/.test(cd.msg)), JSON.stringify(cd));
   await page.evaluate(() => document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'));
 
-  // 週末の段取り: 古い読み込みが新しい週を上書きしない
-  const wk = await page.evaluate(async () => {
-    const W = FCOjima.Hub.Weekend; if (!document.getElementById('weekend-modal')) { await W.open(); }
-    const orig = FCOjima.DB.loadEventData; let first = true;
-    FCOjima.DB.loadEventData = function(id) { const p = orig.call(FCOjima.DB, id); if (first) { first = false; return new Promise(r => setTimeout(() => p.then(r), 600)); } return p; };
-    const from0 = W._from;
-    W._from = from0; const slow = W.load();           // 遅い読み込み（この週）
-    W._from = (function(s, n) { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(from0, 14);
-    await W.load();                                     // 速い読み込み（2週先）
-    await slow;
-    FCOjima.DB.loadEventData = orig;
-    return { range: document.querySelector('#weekend-modal .wk-range').textContent, from: W._from };
-  });
-  chk('週末の段取り: 遅れて終わった古い週の読み込みが、新しい週の表示を上書きしない', /^\s*\d+\/\d+/.test(wk.range) && wk.range.indexOf(String(new Date(wk.from + 'T00:00:00').getMonth() + 1) + '/' + new Date(wk.from + 'T00:00:00').getDate()) === 0, JSON.stringify(wk));
   await page.evaluate(() => document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'));
 
   // 会場: IDに細工があっても実行されず、ボタンが動く

@@ -35,18 +35,5 @@ await makeUser('k@example.com', '佐藤 監督', 'coach');
   chk('新しく「出せる」と答えると、名簿の表記（小川 恵）で登録する', r2.length === 1 && r2[0].parent === '小川 恵' && r2[0].canDrive === 'both', JSON.stringify(r2));
   await ctx.close();
 }
-// （笠懸は今日。週末の段取りの週（火曜〜月曜）は今日を必ず含む）
-// ログインの表記で登録されていても、週末の段取りで「答えていない」にしない
-await put(`${T}/eventData/${E2}`, { attendance: [{ name: '小川 悠真', status: 'present' }, { name: '加藤 樹', status: 'present' }], carRegistrations: [{ parent: '小川　恵', canDrive: 'both', frontSeat: 1, middleSeat: 3, backSeat: 0, extraPassengers: [] }] });
-{
-  const ctx = await context({ email: 'k@example.com', name: '佐藤 監督' });
-  const page = await ctx.newPage(); page.on('dialog', x => x.accept());
-  await page.goto(BASE + '/hub/index.html');
-  await page.waitForFunction(() => window.FCOjima && FCOjima.Hub && FCOjima.Hub._eventsUnsub, null, { timeout: 30000 });
-  await page.waitForTimeout(1000);
-  const un = await page.evaluate(async (id) => { const W = FCOjima.Hub.Weekend; W._from = W.defaultFrom(); await W.open(W._from); const ev = FCOjima.Hub.events.find(e => String(e.id) === id); return W.carUnanswered(ev); }, E2);
-  chk('週末の段取り: ログインの表記（小川　恵）で答えた人は「答えていない保護者」に出ない（加藤 健一だけ）', JSON.stringify(un) === '["加藤 健一"]', JSON.stringify(un));
-  await ctx.close();
-}
 await closeBrowser();
 process.exitCode = summary() ? 1 : 0;

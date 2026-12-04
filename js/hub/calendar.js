@@ -44,6 +44,8 @@ FCOjima.Hub.Calendar = FCOjima.Hub.Calendar || {};
         // 予定の追加・編集・削除の権限がなければボタンを出さない
         var addBtn = document.getElementById('add-event');
         if (addBtn && !Calendar.canEdit()) addBtn.style.display = 'none';
+        var bulkBtn = document.getElementById('bulk-add-events');
+        if (bulkBtn && !Calendar.canEdit()) bulkBtn.style.display = 'none';
         var dayAdd = document.getElementById('day-events-add');
         if (dayAdd && !Calendar.canEdit()) dayAdd.style.display = 'none';
 
@@ -1263,7 +1265,7 @@ FCOjima.Hub.Calendar = FCOjima.Hub.Calendar || {};
     };
     
     // 予定フォームで編集する項目（保存するイベントはこれと id だけで組み立てる）
-    var EVENT_FORM_FIELDS = ['date', 'type', 'title', 'target', 'extraPlayers', 'targetNotes', 'minPlayers', 'attendanceDeadline',
+    var EVENT_FORM_FIELDS = ['date', 'type', 'title', 'target', 'extraPlayers', 'targetNotes', 'attendanceDeadline',
         'departureTime', 'meetingPlace', 'venue', 'startTime', 'endTime', 'notes', 'checklist', 'luggage'];
 
     /**
@@ -1296,8 +1298,6 @@ FCOjima.Hub.Calendar = FCOjima.Hub.Calendar || {};
             target: Array.from(targetCheckboxes).map(cb => cb.value),
             extraPlayers: extraPlayersVal && extraPlayersVal.value ? extraPlayersVal.value.split(',').filter(Boolean) : [],
             targetNotes: document.getElementById('event-target-notes').value,
-            // 必要な人数（試合の人数など。参加が足りないと「週末の段取り」で知らせる）。空なら 0＝決めない
-            minPlayers: Math.max(0, parseInt((document.getElementById('event-min-players') || {}).value, 10) || 0),
             attendanceDeadline,
             departureTime: document.getElementById('event-departure-time').value,
             meetingPlace: document.getElementById('event-meeting-place').value,
@@ -1417,7 +1417,6 @@ FCOjima.Hub.Calendar = FCOjima.Hub.Calendar || {};
                 target,
                 extraPlayers,
                 targetNotes,
-                minPlayers: form.minPlayers,
                 attendanceDeadline,
                 departureTime,
                 meetingPlace,
@@ -1487,8 +1486,6 @@ FCOjima.Hub.Calendar = FCOjima.Hub.Calendar || {};
         document.getElementById('event-type').value = event.type;
         document.getElementById('event-title').value = event.title;
         document.getElementById('event-target-notes').value = event.targetNotes || '';
-        var minEl = document.getElementById('event-min-players');
-        if (minEl) minEl.value = event.minPlayers ? String(event.minPlayers) : '';
         
         // 出欠回答期限を設定
         if (event.attendanceDeadline) {
