@@ -887,12 +887,14 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         console.log(`ランダム配置対象選手数: ${targetPlayers.length}人`);
 
         // ドライバー名セット
-        var driverNameSet = new Set(drivers.map(function(d) { return d.parent; }));
+        // 名前の書き方の違い（空白など）は同じ人とみなす（運転手「小川恵」を、名簿の「小川 恵」として別の席にも乗せていた。2026-12-04）
+        var NN = app.Utils.normalizeName;
+        var driverNameSet = new Set(drivers.map(function(d) { return NN(d.parent); }));
 
         // 非ドライバーのスタッフ（重複排除）
         var seenStaff = new Set();
         var uniqueStaff = eligibleForRandom
-            .filter(function(m) { return Assignment._isEventCoach(m) && !driverNameSet.has(m.name); })
+            .filter(function(m) { return Assignment._isEventCoach(m) && !driverNameSet.has(NN(m.name)); })
             .map(function(m) { return m.name; })
             .filter(function(n) { if (seenStaff.has(n)) return false; seenStaff.add(n); return true; });
         console.log(`非ドライバーのスタッフ: ${uniqueStaff.length}人`);
@@ -900,7 +902,7 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         // 非ドライバーの参加確定保護者（役員など父・母以外の保護者も含む）
         var seenParent = new Set();
         var uniqueParents = eligibleForRandom
-            .filter(function(m) { return !Assignment._isEventCoach(m) && m.role !== 'player' && !driverNameSet.has(m.name); })
+            .filter(function(m) { return !Assignment._isEventCoach(m) && m.role !== 'player' && !driverNameSet.has(NN(m.name)); })
             .map(function(m) { return m.name; })
             .filter(function(n) { if (seenParent.has(n)) return false; seenParent.add(n); return true; });
         console.log(`非ドライバーの参加確定保護者: ${uniqueParents.length}人`);
