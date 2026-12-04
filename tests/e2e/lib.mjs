@@ -78,11 +78,17 @@ export async function browser() {
 }
 export async function closeBrowser() { if (_browser) await _browser.close(); _browser = null; }
 
+// 画面の「今日」をテストを書いた日に合わせる（予定の日付を固定したテストが、その日を過ぎても同じ画面になるように）。
+// ブラウザの時計だけを変える（時間は進む）。エミュレータ・ルールの request.time は本当の時刻のまま
+let _today = null;
+export function fakeToday(iso) { _today = iso; }
+
 /** ログイン済みコンテキストを作る */
 export async function context({ email, name, device = 'iPhone 13', selectedEvent = null } = {}) {
   const b = await browser();
   const opts = device ? (typeof device === 'object' ? device : { ...devices[device], hasTouch: true }) : { viewport: { width: 1280, height: 900 } };
   const ctx = await b.newContext({ ...opts, ignoreHTTPSErrors: true, timezoneId: 'Asia/Tokyo', locale: 'ja-JP' });
+  if (_today) await ctx.clock.install({ time: new Date(_today + 'T09:00:00+09:00') });
   await ctx.addInitScript(`localStorage.setItem('fcojima_use_emulator','1');` +
     (selectedEvent ? `if(!sessionStorage.getItem('fcojima_selectedEvent'))sessionStorage.setItem('fcojima_selectedEvent', ${JSON.stringify(JSON.stringify(selectedEvent))});` : ''));
   await ctx.route('https://www.gstatic.com/firebasejs/**', r => r.fulfill({ body: fs.readFileSync(`${VENDOR}/${r.request().url().split('/').pop()}`, 'utf8'), contentType: 'text/javascript' }));

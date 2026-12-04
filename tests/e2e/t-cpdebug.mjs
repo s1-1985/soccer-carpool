@@ -1,5 +1,7 @@
 // 割り当て・車提供・帯同指導者のデバッグで直した点
-import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, watchErrors } from './lib.mjs';
+import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, watchErrors, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」をテストを書いたころ（2026-11-20）に合わせる
+fakeToday('2026-11-20');
 await wipe();
 const EV = '1900000120001';
 await put(`${T}/members/c1`, { name: '佐藤 監督', role: 'coach', abbr: '佐藤' });

@@ -1,5 +1,7 @@
 // 9巡目: 予定の編集中に他の人が変えた項目を上書きしない など
-import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T } from './lib.mjs';
+import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」を合わせておく（2026-12-03 に通ることを確かめた）
+fakeToday('2026-12-03');
 await wipe();
 await put(`${T}/members/p1`, { name: '三年いち', role: 'player', grade: '3' });
 await put(`${T}/members/p2`, { name: '四年に', role: 'player', grade: '4' });

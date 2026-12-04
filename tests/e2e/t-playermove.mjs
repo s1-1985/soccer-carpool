@@ -1,5 +1,7 @@
 // 同じ日の別の予定への選手の移動（選手を入れる画面）＋カレンダーの日付タップで開くその日の予定一覧
-import { put, get, list, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, watchErrors } from './lib.mjs';
+import { put, get, list, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, watchErrors, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」をテストを書いたころ（2026-11-16）に合わせる
+fakeToday('2026-11-16');
 await wipe();
 const D = '2026-11-21';
 const EA = '1900000040001', EB = '1900000040002', EN = '1900000040003', EX = '1900000040004';

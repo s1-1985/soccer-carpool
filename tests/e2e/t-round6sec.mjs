@@ -1,5 +1,7 @@
 // 6巡目: 添付ファイル（Storage）と選手情報（members）の権限
-import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, FS, watchErrors } from './lib.mjs';
+import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, FS, watchErrors, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」を合わせておく（2026-12-03 に通ることを確かめた）
+fakeToday('2026-12-03');
 await wipe();
 const BUCKET = 'fc-ojimajr-hub.firebasestorage.app';
 const ST = `http://127.0.0.1:9199/v0/b/${BUCKET}/o`;

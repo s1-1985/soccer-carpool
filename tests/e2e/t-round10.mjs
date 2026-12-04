@@ -1,5 +1,7 @@
 // 10巡目: スマホでの見切れ・コーチ（保護者兼任）
-import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T } from './lib.mjs';
+import { put, get, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」をテストを書いたころ（2026-11-20）に合わせる
+fakeToday('2026-11-20');
 import { detectFn, tappableFn } from './detect.mjs';
 await wipe();
 await put(`${T}/members/p1`, { name: '長谷川 陽菜乃', role: 'player', grade: '6' });

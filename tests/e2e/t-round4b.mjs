@@ -1,5 +1,7 @@
 // 4巡目の細かい修正の確認
-import { put, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T } from './lib.mjs';
+import { put, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」を合わせておく（2026-12-03 に通ることを確かめた）
+fakeToday('2026-12-03');
 await wipe();
 await put(`${T}/members/p1`, { name: '選手いち', role: 'player', grade: '3' });
 await put(`${T}/events/old1`, { title: '旧データ', date: '2026-12-01', type: 'game', target: [], description: '旧形式の備考' });

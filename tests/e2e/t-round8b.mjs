@@ -1,5 +1,7 @@
 // 8巡目(b): 出欠ページで参加者から外した選手の扱い・添付一覧の混在
-import { put, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T } from './lib.mjs';
+import { put, wipe, makeUser, context, chk, summary, closeBrowser, BASE, T, fakeToday } from './lib.mjs';
+// 予定の日付を固定しているので、画面の「今日」を合わせておく（2026-12-03 に通ることを確かめた）
+fakeToday('2026-12-03');
 await wipe();
 await put(`${T}/members/k1`, { name: '外された子', role: 'player', grade: '4' });
 await put(`${T}/members/k2`, { name: '残る子', role: 'player', grade: '4' });

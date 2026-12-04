@@ -127,11 +127,12 @@ FCOjima.Hub.Weekend = FCOjima.Hub.Weekend || {};
     W.carUnanswered = function(ev) {
         var d = W._data[String(ev.id)] || {};
         var regs = (d.ed && Array.isArray(d.ed.carRegistrations)) ? d.ed.carRegistrations : [];
-        var owners = regs.map(function(c) { return U().carOwner(c); });
+        // 名前は空白の違いを無視して比べる（車提供の登録は名簿の表記、参加予定からはログインの表記のことがある）
+        var owners = regs.map(function(c) { return U().normalizeName(U().carOwner(c)); });
         var kidIds = W.players(ev).filter(function(p) { return p.status === 'present' && p.member; }).map(function(p) { return String(p.member.id); });
         return (app.Hub.members || []).filter(function(m) {
             return (m.role === 'father' || m.role === 'mother') && (m.childrenIds || []).some(function(id) { return kidIds.indexOf(String(id)) !== -1; }) &&
-                owners.indexOf(String(m.name || '').trim()) === -1;
+                owners.indexOf(U().normalizeName(m.name)) === -1;
         }).map(function(m) { return m.name; });
     };
 

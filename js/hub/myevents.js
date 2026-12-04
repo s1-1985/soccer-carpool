@@ -166,13 +166,23 @@ FCOjima.Hub.MyEvents = FCOjima.Hub.MyEvents || {};
     };
 
     function myName() { return String((_profile && _profile.name) || '').trim(); }
+    // 車提供の登録の名前と自分（ログインの名前）を比べる。空白の全角・半角や有無の違いは同じ人とみなす
+    // （車提供のページと同じ Utils.normalizeName。以前は完全一致で、名簿の名前「小川 恵」で登録済みでも
+    //   ログインの名前が「小川　恵」だと「まだ答えていません」と出て、「出せる」を押すと車が2台になっていた）
+    function isMe(c) { var k = Utils.normalizeName(myName()); return !!k && Utils.normalizeName(Utils.carOwner(c)) === k; }
+    /** 新しく登録するときの名前: 名簿に同じ人（父・母など選手以外）がいれば名簿の表記（配車のほかの画面と揃える） */
+    function myCarName() {
+        var k = Utils.normalizeName(myName());
+        var m = (app.Hub.members || []).filter(function(x) { return x && x.role !== 'player' && Utils.normalizeName(x.name) === k; })[0];
+        return m ? String(m.name).trim() : myName();
+    }
 
     /** この予定の車提供の登録のうち、自分の分（なければ null） */
     MyEvents.findMyCar = function(eventData) {
         var me = myName();
         if (!me) return null;
         var regs = (eventData && Array.isArray(eventData.carRegistrations)) ? eventData.carRegistrations : [];
-        return regs.filter(function(c) { return c && Utils.carOwner(c) === me; })[0] || null;
+        return regs.filter(function(c) { return c && isMe(c); })[0] || null;
     };
 
     /** 車の提供の表示（「🚗 出せる（往復・空き4席）」「出せない」「まだ答えていません」） */
@@ -197,14 +207,15 @@ FCOjima.Hub.MyEvents = FCOjima.Hub.MyEvents || {};
         if (!me) throw new Error('ログインの名前がありません');
         await FCOjima.DB.updateEventData(eventId, function(cur) {
             var regs = (cur && Array.isArray(cur.carRegistrations)) ? cur.carRegistrations.map(function(c) { return Object.assign({}, c); }) : [];
-            var mine = regs.filter(function(c) { return Utils.carOwner(c) === me; })[0];
+            var mine = regs.filter(function(c) { return c && isMe(c); })[0];
+            var name = myCarName();
             if (status === 'no') {
                 if (mine) mine.canDrive = 'no';
-                else regs.push({ parent: me, canDrive: 'no', frontSeat: 0, middleSeat: 0, backSeat: 0, notes: '', extraPassengers: [] });
+                else regs.push({ parent: name, canDrive: 'no', frontSeat: 0, middleSeat: 0, backSeat: 0, notes: '', extraPassengers: [] });
             } else if (mine) {
                 if (mine.canDrive === 'no') mine.canDrive = 'both';
             } else {
-                regs.push({ parent: me, canDrive: 'both', frontSeat: 1, middleSeat: 3, backSeat: 0, notes: '', extraPassengers: [] });
+                regs.push({ parent: name, canDrive: 'both', frontSeat: 1, middleSeat: 3, backSeat: 0, notes: '', extraPassengers: [] });
             }
             return { carRegistrations: regs };
         });
