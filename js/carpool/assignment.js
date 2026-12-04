@@ -1506,6 +1506,13 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
 
         // 帯同指導者（HUBで監督が決めた担当）。決まっていれば、監督・コーチはその人だけを座席の候補に出す
         await app.Carpool.loadEventCoaches();
+        // 開いている間に監督が帯同指導者を決めた・変えたら、その場で割り振り待ち・座席の候補・人数を描き直す
+        if (app.Carpool.watchEventCoaches) {
+            app.Carpool.watchEventCoaches(function() {
+                Assignment.updateAssignments();
+                app.UI.showAlert('🧢 帯同指導者が変わりました。割り振り待ちを更新しました', 'info', 5000);
+            });
+        }
 
         // イベント情報を表示
         this.updateEventInfo();

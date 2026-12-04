@@ -49,7 +49,7 @@ async function openHub(email, name, url = '/hub/index.html') {
     const steps = [...document.querySelectorAll('#weekend-modal .wk-step h3')].map(h => h.textContent);
     return { steps, range: document.querySelector('.wk-range').textContent, text: document.querySelector('#weekend-modal .wk-body').textContent };
   });
-  chk('段取りは 予定を出す → 出欠 → 参加の調整 → 車 → 配車表 の5つ', v.steps.length === 5 && /予定を出す/.test(v.steps[0]) && /出欠/.test(v.steps[1]) && /参加を調整/.test(v.steps[2]) && /車を集める/.test(v.steps[3]) && /配車表/.test(v.steps[4]), JSON.stringify(v.steps));
+  chk('段取りは 予定を出す → 出欠 → 参加の調整 → 車 → 配車表 → 帯同指導者 の6つ', v.steps.length === 6 && /予定を出す/.test(v.steps[0]) && /出欠/.test(v.steps[1]) && /参加を調整/.test(v.steps[2]) && /車を集める/.test(v.steps[3]) && /配車表/.test(v.steps[4]) && /帯同指導者/.test(v.steps[5]), JSON.stringify(v.steps));
   chk('出欠: 未回答の子の名前が出る（スポアカの新井 翼）', /未回答: 新井 翼/.test(v.text), v.text.slice(0, 300));
   chk('参加の調整: 必要な人数に足りない予定を知らせる（岩松 参加2 / 必要4）', /参加 2 \/ 必要 4/.test(v.text) && /2人足りません/.test(v.text));
   chk('車: 車の提供をまだ答えていない保護者（加藤 健一・渡良瀬 父）が出る。答えた小川 恵は出ない', /加藤 健一/.test(v.text) && /渡良瀬 父/.test(v.text) && !/まだ答えていない保護者: [^\n]*小川 恵/.test(v.text));

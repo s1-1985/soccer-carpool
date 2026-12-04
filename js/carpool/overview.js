@@ -1049,6 +1049,28 @@ FCOjima.Carpool.Overview = FCOjima.Carpool.Overview || {};
         return self.coachIds;
     };
 
+    /**
+     * 開いている間に帯同指導者が変わったら（配車を組んだあとで監督が決めることが多い）、coachIds を直して onChange を呼ぶ。
+     * 読み込み直後と同じ内容の通知（最初の1回）は無視する
+     */
+    app.Carpool.watchEventCoaches = function(onChange) {
+        var self = this;
+        var event = Storage.getSelectedEvent();
+        if (self._coachUnsub) { try { self._coachUnsub(); } catch (e) {} self._coachUnsub = null; }
+        if (!event || !(FCOjima.DB && FCOjima.DB.watchCoachAssignment)) return;
+        var key = function(ids) { return (ids || []).map(String).sort().join(','); };
+        try {
+            self._coachUnsub = FCOjima.DB.watchCoachAssignment(event.id, async function(ids) {
+                if (self.coachIds && key(ids) === key(self.coachIds)) return;
+                self.coachIds = ids;
+                if (ids.length && !(self.members && self.members.length) && FCOjima.DB.loadMembers) {
+                    try { self.members = await FCOjima.DB.loadMembers(); } catch (e) { self.loadMembers(); }
+                }
+                if (onChange) onChange(ids);
+            }, function(e) { console.warn('帯同指導者の変化を受け取れませんでした:', e); });
+        } catch (e) { console.warn('帯同指導者の見張りを始められませんでした:', e); }
+    };
+
     /** 帯同指導者のメンバー（監督→コーチの順）。まだ決まっていない・読めなければ空 */
     app.Carpool.eventCoaches = function() {
         var members = this.members || [];
