@@ -86,9 +86,11 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
 
     /**
      * 予定の出欠の1行を書き換える（トランザクション。他の人の回答や配車データには触れない）
+     * @param {Array} [seatsOut] - 渡すと、その選手を座席の割り当てからも外し、外した席を入れて返す
+     *   （参加の調整で別の予定へ移した子が、移動元の車の座席に残らないように。2026-12-04 ユーザー指示「移動と同時に自動で外す」）
      * @returns {Promise<Object|null>} 書き換える前の行（なければ null）
      */
-    function setRow(eventId, member, changes) {
+    function setRow(eventId, member, changes, seatsOut) {
         var prev = null;
         return app.DB.updateEventData(eventId, function(data) {
             var list = (data && Array.isArray(data.attendance))
@@ -104,6 +106,26 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
                 list.push(it);
             }
             var patch = { attendance: list };
+            if (seatsOut) {
+                seatsOut.length = 0; // トランザクションはやり直されることがあるので毎回数え直す
+                var moved = false;
+                var asg = (data && Array.isArray(data.assignments) ? data.assignments : []).map(function(a) {
+                    if (!a || !a.seats) return a;
+                    var seats = {};
+                    Object.keys(a.seats).forEach(function(type) {
+                        seats[type] = Object.assign({}, a.seats[type] || {});
+                        Object.keys(seats[type]).forEach(function(i) {
+                            if (seats[type][i] === member.name) {
+                                seatsOut.push({ carIndex: a.carIndex, driver: a.driver || '', type: type, index: i });
+                                delete seats[type][i];
+                                moved = true;
+                            }
+                        });
+                    });
+                    return Object.assign({}, a, { seats: seats });
+                });
+                if (moved) patch.assignments = asg;
+            }
             // 出欠ページで参加者から外していた人なら、その記録も消す（参加者に戻す）
             if (data && Array.isArray(data.attendanceRemoved) && data.attendanceRemoved.indexOf(member.name) !== -1) {
                 patch.attendanceRemoved = data.attendanceRemoved.filter(function(n) { return n !== member.name; });
@@ -112,8 +134,11 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
         }).then(function() { return prev; });
     }
 
-    /** 出欠の1行を、書き換える前の状態に戻す（もともと行がなかったなら行を消す） */
-    function restoreRow(eventId, member, prev) {
+    /**
+     * 出欠の1行を、書き換える前の状態に戻す（もともと行がなかったなら行を消す）
+     * @param {Array} [seats] - setRow で外した席。まだ空いていれば戻す
+     */
+    function restoreRow(eventId, member, prev, seats) {
         return app.DB.updateEventData(eventId, function(data) {
             var list = (data && Array.isArray(data.attendance))
                 ? data.attendance.map(function(a) { return Object.assign({}, a); })
@@ -125,7 +150,22 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
             } else if (i >= 0) {
                 list.splice(i, 1);
             }
-            return { attendance: list };
+            var patch = { attendance: list };
+            if (seats && seats.length && data && Array.isArray(data.assignments)) {
+                var asg = data.assignments.map(function(a) { return a ? JSON.parse(JSON.stringify(a)) : a; });
+                var back = false;
+                seats.forEach(function(st) {
+                    var a = asg.filter(function(x) { return x && String(x.carIndex) === String(st.carIndex) && (x.driver || '') === st.driver; })[0];
+                    if (!a) return;
+                    a.seats = a.seats || {};
+                    a.seats[st.type] = a.seats[st.type] || {};
+                    if (a.seats[st.type][st.index]) return; // ほかの人が座っていれば戻さない（配置待ちに出る）
+                    a.seats[st.type][st.index] = member.name;
+                    back = true;
+                });
+                if (back) patch.assignments = asg;
+            }
+            return patch;
         });
     }
 
@@ -161,7 +201,8 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
             rec.prevTo = await setRow(toEv.id, member, { status: 'present', notes: '' });
             rec.toDone = true; // prevTo は「もとは行がなかった」で null になるので、済んだかは別の印で持つ
             if (fromEv) {
-                rec.prevFrom = await setRow(fromEv.id, member, { status: 'absent', notes: '「' + titleOf(toEv) + '」へ移動' });
+                rec.fromSeats = [];
+                rec.prevFrom = await setRow(fromEv.id, member, { status: 'absent', notes: '「' + titleOf(toEv) + '」へ移動' }, rec.fromSeats);
                 rec.fromDone = true;
             }
         } catch (err) {
@@ -213,7 +254,7 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
     PM._compensate = async function(rec) {
         var undone = [];
         if (rec.fromDone && rec.fromEv) {
-            try { await restoreRow(rec.fromEv.id, rec.member, rec.prevFrom); } catch (e) { undone.push('移動元の出欠'); console.warn('移動元の出欠を戻せませんでした:', e); }
+            try { await restoreRow(rec.fromEv.id, rec.member, rec.prevFrom, rec.fromSeats); } catch (e) { undone.push('移動元の出欠'); console.warn('移動元の出欠を戻せませんでした:', e); }
         }
         if (rec.toDone) {
             try { await restoreRow(rec.toEv.id, rec.member, rec.prevTo); } catch (e) { undone.push('移動先の出欠'); console.warn('移動先の出欠を戻せませんでした:', e); }
@@ -238,7 +279,7 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
         var failed = [];
         try { await restoreRow(rec.toEv.id, rec.member, rec.prevTo); } catch (e) { failed.push('移動先の出欠'); console.warn(e); }
         if (rec.fromEv) {
-            try { await restoreRow(rec.fromEv.id, rec.member, rec.prevFrom); } catch (e) { failed.push('移動元の出欠'); console.warn(e); }
+            try { await restoreRow(rec.fromEv.id, rec.member, rec.prevFrom, rec.fromSeats); } catch (e) { failed.push('移動元の出欠'); console.warn(e); }
         }
         if (rec.addedExtra) {
             try {

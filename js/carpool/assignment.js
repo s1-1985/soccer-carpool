@@ -880,6 +880,16 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
 
         // 対象者算出はgetEventFilteredMembersに一本化（欠席確定者は除外済み）
         var eligibleForRandom = Assignment.getEventFilteredMembers();
+        // 帯同指導者がまだ決まっていない予定では、監督・コーチは座席に入れない（出欠で本人が「参加」と答えた人だけ入れる）。
+        // 以前は未定なら全員を入れ、行けない指導者の分まで席を使っていた（2026-12-04 ユーザー指示「未定の時は全員入れない」）。
+        // 配置待ちには出るので、乗る指導者は手で座席に置ける
+        if (!(app.Carpool.hasEventCoaches && app.Carpool.hasEventCoaches())) {
+            var presentForRandom = new Set(((app.Carpool.appData && app.Carpool.appData.attendance) || [])
+                .filter(function(a) { return a && a.status === 'present'; }).map(function(a) { return a.name; }));
+            eligibleForRandom = eligibleForRandom.filter(function(m) {
+                return !Assignment._isCoachRole(m.role) || presentForRandom.has(m.name);
+            });
+        }
 
         let targetPlayers = eligibleForRandom
             .filter(function(m) { return m.role === 'player'; })
