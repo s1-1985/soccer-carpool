@@ -1297,7 +1297,8 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
             // LINEでの共有（モバイルのみ）
             if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
                 var lineUrl = 'https://line.me/R/msg/text/?' + encodeURIComponent(message);
-                window.location.href = lineUrl;
+                // このページから LINE へ移るので、保存中の割り当てが書き終わってから移る（移動で通信が切られないように）
+                app.Carpool.whenSaved().then(function() { window.location.href = lineUrl; });
             }
         } else {
             UI.showAlert('クリップボードへのコピーに失敗しました');
@@ -3249,7 +3250,10 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
             ];
 
             // 当日参加する指導者: HUBで決めた帯同指導者。まだ決まっていなければ、運転手・座席にいる監督・コーチ
-            var coachNames = (app.Carpool.eventCoaches ? app.Carpool.eventCoaches() : []).map(function(m) { return m.name; });
+            // 出欠で「不参加」にした帯同指導者は載せない（以前は不参加の指導者も「参加指導者」に載っていた）
+            var absentForImage = Assignment._absentNameSet();
+            var coachNames = (app.Carpool.eventCoaches ? app.Carpool.eventCoaches() : []).map(function(m) { return m.name; })
+                .filter(function(n) { return !absentForImage.has(n); });
             if (coachNames.length === 0) document.querySelectorAll('.seat.driver-seat, .seat.filled').forEach(function(s) {
                 if (!s.dataset.person) return;
                 var m = (app.Carpool.members || []).find(function(x) { return x.name === s.dataset.person; });

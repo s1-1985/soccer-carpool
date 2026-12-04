@@ -278,10 +278,12 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
     PM.guardianDrivers = function(members, member, fromData) {
         var guardians = members.filter(function(m) {
             return m.role !== 'player' && (m.childrenIds || []).some(function(c) { return String(c) === String(member.id); });
-        }).map(function(m) { return m.name; });
+        }).map(function(m) { return U().normalizeName(m.name); });
+        // 名前の書き方の違い（空白など）は同じ人とみなし、運転を替わった車（持ち主が保護者）も含める
+        // （以前は登録の名前と完全一致のときだけで、「小川恵」で登録した車や、ほかの人が運転する保護者の車には知らせが出なかった）
         return ((fromData && fromData.carRegistrations) || [])
-            .filter(function(c) { return c && c.canDrive !== 'no' && guardians.indexOf(c.parent) !== -1; })
-            .map(function(c) { return c.parent; });
+            .filter(function(c) { return c && c.canDrive !== 'no' && guardians.indexOf(U().normalizeName(U().carOwner(c))) !== -1; })
+            .map(function(c) { return U().carOwner(c); });
     };
 
     // =============================================
