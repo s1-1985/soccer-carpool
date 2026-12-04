@@ -113,6 +113,13 @@ FCOjima.Carpool.Attendance = FCOjima.Carpool.Attendance || {};
         // 対象者の決め方は概要・HUB の集計と共通（Utils.attendanceTargetNames）
         const names = FCOjima.Utils.attendanceTargetNames(event, members, appData);
 
+        // 対象から外れた選手の未回答の行（予定の対象学年をあとから変えたときに残る）は消す。
+        // 残すと、その子の保護者は参加予定で答えられないのに、出欠表と集計で「未回答」のままになっていた
+        let dropped = 0;
+        for (let i = attendance.length - 1; i >= 0; i--) {
+            if (FCOjima.Utils.isStaleAttendanceRow(attendance[i], names, members)) { attendance.splice(i, 1); dropped++; }
+        }
+
         let added = 0;
         names.forEach(function(name) {
             if (!name || existing.has(name) || removed.has(name)) return;
@@ -120,7 +127,7 @@ FCOjima.Carpool.Attendance = FCOjima.Carpool.Attendance || {};
             existing.add(name);
             added++;
         });
-        if (added > 0) {
+        if (added > 0 || dropped > 0) {
             FCOjima.Carpool.saveData();
             console.log(added + ' 人を出欠リストに追加しました');
         }

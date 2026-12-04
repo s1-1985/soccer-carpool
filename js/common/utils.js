@@ -626,19 +626,37 @@ FCOjima.Utils = FCOjima.Utils || {};
     };
 
     /**
-     * 出欠の集計。対象 = 出欠表の人＋まだ出欠表にいない対象者（出欠ページを誰も開いていなくても数える）
+     * 出欠の集計。対象 = 出欠表の人＋まだ出欠表にいない対象者（出欠ページを誰も開いていなくても数える）。
+     * 出欠表の「未回答」の行のうち、いまの対象（学年・学年外追加）でない選手は数えない（Utils.isStaleAttendanceRow）。予定の対象学年を
+     * あとから変えると、前の学年の子の行が出欠表に残り、その子の参加予定には出ない（答えられない）のに
+     * HUB の「今週の予定の状況」・配車の概要で「未回答」と数え続けていた（予定の詳細・週末の段取りは数えない）
      * @returns {{total:number, present:number, absent:number, unanswered:number}}
      */
+    /**
+     * 出欠表の行が「対象から外れた選手の未回答」か（予定の対象学年をあとから変えたときに残る行）。
+     * 答えた行・メモのある行・選手でない人（手で足した指導者など）の行は対象外でも残す
+     * @param {Object} a - 出欠表の行
+     * @param {Array<string>} targets - Utils.attendanceTargetNames の結果
+     * @param {Array} members
+     */
+    Utils.isStaleAttendanceRow = function(a, targets, members) {
+        if (!a || !a.name || a.status === 'present' || a.status === 'absent' || (a.notes && String(a.notes).trim())) return false;
+        if (targets.indexOf(a.name) !== -1) return false;
+        return (members || []).some(function(m) { return m && m.role === 'player' && m.name === a.name; });
+    };
+
     Utils.attendanceSummary = function(event, members, eventData) {
         var att = (eventData && Array.isArray(eventData.attendance)) ? eventData.attendance : [];
+        var targets = Utils.attendanceTargetNames(event, members, eventData);
         var statusOf = {};
         var names = [];
         att.forEach(function(a) {
             if (!a || !a.name) return;
             statusOf[a.name] = a.status;
+            if (Utils.isStaleAttendanceRow(a, targets, members)) return;
             if (names.indexOf(a.name) === -1) names.push(a.name);
         });
-        Utils.attendanceTargetNames(event, members, eventData).forEach(function(n) {
+        targets.forEach(function(n) {
             if (names.indexOf(n) === -1) names.push(n);
         });
         var present = names.filter(function(n) { return statusOf[n] === 'present'; }).length;
