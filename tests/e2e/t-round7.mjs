@@ -56,14 +56,14 @@ await put(`${T}/venues/v1`, { name: '尾島グラウンド', address: '太田市
 await page.reload();
 await page.waitForFunction(() => window.FCOjima && FCOjima.Hub && FCOjima.Hub._eventsUnsub, null, { timeout: 30000 });
 await page.waitForTimeout(800);
-await page.evaluate(() => { document.querySelector('.tablinks[onclick*="venues"]').click(); FCOjima.Hub.Venues.openAddVenueModal(); });
+await page.evaluate(() => { FCOjima.UI.openModal('venues-modal'); FCOjima.Hub.Venues.openAddVenueModal(); });
 await page.fill('#venue-name', '尾島グラウンド');
 await page.click('#venue-form button[type="submit"]');
 await page.waitForTimeout(800);
 const vcnt = (await (await import('./lib.mjs')).list(`${T}/venues`)).length;
 const toast = await page.evaluate(() => (document.querySelector('.toast-notification') || {}).textContent || '');
 chk('同じ名前の会場は登録できない（予定から住所を引けなくなるため）', vcnt === 1 && /すでに登録/.test(toast), JSON.stringify({ vcnt, toast }));
-await page.evaluate(() => FCOjima.UI.closeModal('venue-modal'));
+await page.evaluate(() => { FCOjima.UI.closeModal('venue-modal'); FCOjima.UI.closeModal('venues-modal'); });
 
 // 4) 編集中に他の人が予定を削除した（同じ日の対象選手重複の確認はOKで進める）
 page.removeAllListeners('dialog');
