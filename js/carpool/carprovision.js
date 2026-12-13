@@ -127,11 +127,23 @@ FCOjima.Carpool.CarProvision = FCOjima.Carpool.CarProvision || {};
         // 同じ運転者の登録がすでにあれば確認する（ボタンの二度押しや登録し直しで同じ車が
         // 2台になり、座席割り当てに同じ車が重複して出ていた）
         const parentKey = FCOjima.Utils.normalizeName(parentName);
-        if (carRegistrations.some(function(c) { return FCOjima.Utils.normalizeName(c.parent) === parentKey || FCOjima.Utils.normalizeName(FCOjima.Carpool.carOwner(c)) === parentKey; }) &&
-            !UI.showConfirm(parentName + 'さんの車はすでに登録されています。もう1台追加しますか？\n（内容を変えたい場合は、登録済みの車を削除してから登録し直してください）')) {
-            return;
+        const samePerson = function(c) { return c && (FCOjima.Utils.normalizeName(c.parent) === parentKey || FCOjima.Utils.normalizeName(FCOjima.Carpool.carOwner(c)) === parentKey); };
+        const newCar = { parent: parentName, canDrive, frontSeat, middleSeat, backSeat, notes, extraPassengers: extraPassengers };
+        // 同じ人の「出せない」の登録（参加予定で「出せない」を押したもの）だけがあれば、それを置き換える
+        // （以前は「もう1台追加しますか？」と聞き、追加すると同じ人の登録が2つになり、参加予定では「出せない」のままだった。2026-12-13）
+        const noIdx = carRegistrations.findIndex(function(c) { return samePerson(c) && c.canDrive === 'no'; });
+        const hasAvailable = carRegistrations.some(function(c) { return samePerson(c) && c.canDrive !== 'no'; });
+        if (!hasAvailable && noIdx >= 0) {
+            // 末尾に足す（途中に入れると、座席割り当てが参照する車の並びがずれる）
+            carRegistrations.splice(noIdx, 1);
+            carRegistrations.push(newCar);
+        } else {
+            if (hasAvailable &&
+                !UI.showConfirm(parentName + 'さんの車はすでに登録されています。もう1台追加しますか？\n（内容を変えたい場合は、登録済みの車を削除してから登録し直してください）')) {
+                return;
+            }
+            carRegistrations.push(newCar);
         }
-        carRegistrations.push({ parent: parentName, canDrive, frontSeat, middleSeat, backSeat, notes, extraPassengers: extraPassengers });
         FCOjima.Carpool.appData.carRegistrations = carRegistrations;
         FCOjima.Carpool.saveData();
 

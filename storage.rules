@@ -13,6 +13,13 @@ service firebase.storage {
         && firestore.get(/databases/(default)/documents/teams/$(teamId)/users/$(request.auth.uid)).data.status == 'approved';
     }
 
+    // 予定のフォルダの一覧（teams/チーム/events の下）。古い添付ファイルの自動削除（eventfiles.js の cleanupOldFiles）が
+    // 予定ごとのフォルダを列挙するのに使う。一覧は「列挙するフォルダの1つ下」のパスでルールが評価されるので、ここが要る
+    // （2026-11-21 に置き場所を予定ごとに絞ってから、この一覧が拒否され、自動削除が毎日黙って失敗していた。2026-12-13）
+    match /teams/{teamId}/events/{eventId} {
+      allow list: if isApproved(teamId);
+    }
+
     // 添付ファイルの場所は予定ごと（teams/チーム/events/予定ID/ファイル名）だけ。それ以外の場所には置けない・触れない
     match /teams/{teamId}/events/{eventId}/{fileName} {
       allow read, delete: if isApproved(teamId);

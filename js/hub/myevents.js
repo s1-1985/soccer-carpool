@@ -182,7 +182,9 @@ FCOjima.Hub.MyEvents = FCOjima.Hub.MyEvents || {};
         var me = myName();
         if (!me) return null;
         var regs = (eventData && Array.isArray(eventData.carRegistrations)) ? eventData.carRegistrations : [];
-        return regs.filter(function(c) { return c && isMe(c); })[0] || null;
+        var mine = regs.filter(function(c) { return c && isMe(c); });
+        // 「出せない」の登録と、あとで車提供のページで登録した車の両方があれば、出せる方を見せる
+        return mine.filter(function(c) { return c.canDrive !== 'no'; })[0] || mine[0] || null;
     };
 
     /** 車の提供の表示（「🚗 出せる（往復・空き4席）」「出せない」「まだ答えていません」） */
@@ -207,13 +209,19 @@ FCOjima.Hub.MyEvents = FCOjima.Hub.MyEvents || {};
         if (!me) throw new Error('ログインの名前がありません');
         await FCOjima.DB.updateEventData(eventId, function(cur) {
             var regs = (cur && Array.isArray(cur.carRegistrations)) ? cur.carRegistrations.map(function(c) { return Object.assign({}, c); }) : [];
-            var mine = regs.filter(function(c) { return c && isMe(c); })[0];
+            var mineAll = regs.filter(function(c) { return c && isMe(c); });
+            var mine = mineAll.filter(function(c) { return c.canDrive !== 'no'; })[0] || mineAll[0];
             var name = myCarName();
+            var seatSum = function(c) { return (parseInt(c.frontSeat, 10) || 0) + (parseInt(c.middleSeat, 10) || 0) + (parseInt(c.backSeat, 10) || 0); };
             if (status === 'no') {
-                if (mine) mine.canDrive = 'no';
+                if (mine) mineAll.forEach(function(c) { c.canDrive = 'no'; });
                 else regs.push({ parent: name, canDrive: 'no', frontSeat: 0, middleSeat: 0, backSeat: 0, notes: '', extraPassengers: [] });
             } else if (mine) {
-                if (mine.canDrive === 'no') mine.canDrive = 'both';
+                if (mine.canDrive === 'no') {
+                    mine.canDrive = 'both';
+                    // 先に「出せない」を押してできた席0の登録なら標準の席にする（以前は「空き0席」の車になり、席が増えなかった。2026-12-13）
+                    if (seatSum(mine) === 0) { mine.frontSeat = 1; mine.middleSeat = 3; mine.backSeat = 0; }
+                }
             } else {
                 regs.push({ parent: name, canDrive: 'both', frontSeat: 1, middleSeat: 3, backSeat: 0, notes: '', extraPassengers: [] });
             }
