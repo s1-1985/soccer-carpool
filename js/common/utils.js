@@ -642,7 +642,10 @@ FCOjima.Utils = FCOjima.Utils || {};
     Utils.isStaleAttendanceRow = function(a, targets, members) {
         if (!a || !a.name || a.status === 'present' || a.status === 'absent' || (a.notes && String(a.notes).trim())) return false;
         if (targets.indexOf(a.name) !== -1) return false;
-        return (members || []).some(function(m) { return m && m.role === 'player' && m.name === a.name; });
+        // 保護者の行も同じ（種類を「イベント」から「試合」などに変えると、イベントのときにできた保護者の
+        // 未回答の行が残り、保護者は答えようがないのに「未回答」と数え続けていた。2026-12-13）。
+        // 保護者を出欠表に手で足せるのは種類が「イベント」のときだけ（そのときは対象に入っている）
+        return (members || []).some(function(m) { return m && m.name === a.name && (m.role === 'player' || Utils.isGuardian(m)); });
     };
 
     Utils.attendanceSummary = function(event, members, eventData) {
@@ -747,10 +750,26 @@ FCOjima.Utils = FCOjima.Utils || {};
         cars.forEach(function(car, ci) {
             claim(ci, function(a) { return a.driver && a.driver === car.parent; });
         });
-        // 3) 位置が一致し、その運転手がもう車両一覧にいない（運転手を変更した場合）
+        // 2b) 車の持ち主が一致（運転手を変えた・運転手を未定にした車。2026-12-13 から割り当てに owner を残す）
+        //     同じ人が2台出すこともあるので、位置も一致するものを先に
+        cars.forEach(function(car, ci) {
+            var owner = Utils.carOwner(car);
+            claim(ci, function(a) { return a.owner && owner && a.owner === owner && String(a.carIndex) === String(ci); });
+        });
+        cars.forEach(function(car, ci) {
+            var owner = Utils.carOwner(car);
+            claim(ci, function(a) { return a.owner && owner && a.owner === owner; });
+        });
+        // 3) 位置が一致し、その運転手がもう車両一覧にいない（運転手を変更した場合。owner のない古い割り当て用）。
+        //    持ち主が分かっていて違う車には付けない（前の車が提供をやめて位置がずれたとき、運転手が未定の車に
+        //    やめた車の乗員が出ていた）
         var parents = new Set(cars.map(function(c) { return c.parent; }));
         cars.forEach(function(car, ci) {
-            claim(ci, function(a) { return String(a.carIndex) === String(ci) && !(a.driver && parents.has(a.driver)); });
+            var owner = Utils.carOwner(car);
+            claim(ci, function(a) {
+                if (a.owner && owner && a.owner !== owner) return false;
+                return String(a.carIndex) === String(ci) && !(a.driver && parents.has(a.driver));
+            });
         });
         return result;
     };

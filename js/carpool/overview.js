@@ -569,7 +569,24 @@ FCOjima.Carpool.Overview = FCOjima.Carpool.Overview || {};
         return (def && def.empty !== undefined) ? def.empty : [];
     }
     function cloneJSON(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
-    function sameJSON(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+    // 内容の比較は項目の並び順に左右されない文字列で行う。サーバーから読んだ車・連絡は項目の並びが
+    // 画面で作ったものと違う（Firestore は map の項目を名前順で返す）ため、JSON.stringify のままでは
+    // 同じ車を別物とみなし、同じ訪問のうちに登録した車・連絡を消しても保存で消えず、登録し直すと二重になった（2026-12-13）
+    function stableJSON(v) {
+        if (v === undefined) return 'undefined';
+        if (v === null || typeof v !== 'object') return JSON.stringify(v);
+        if (Array.isArray(v)) return '[' + v.map(function(x) { return x === undefined ? 'null' : stableJSON(x); }).join(',') + ']';
+        return '{' + Object.keys(v).filter(function(k) { return v[k] !== undefined; }).sort()
+            .map(function(k) { return JSON.stringify(k) + ':' + stableJSON(v[k]); }).join(',') + '}';
+    }
+    function sameJSON(a, b) { return stableJSON(a) === stableJSON(b); }
+
+    /** 出欠の行がまだ答えていない・メモもないか */
+    function isBlankAnswer(row) {
+        if (!row || typeof row !== 'object') return true;
+        var st = row.status;
+        return (!st || st === 'unknown' || st === 'unanswered') && !row.notes && !row.note;
+    }
 
     /** 要素をkeyで突き合わせる3方向マージ */
     function mergeKeyed(base, local, remote, keyFn) {
@@ -590,7 +607,11 @@ FCOjima.Carpool.Overview = FCOjima.Carpool.Overview || {};
             if (k in baseByKey) {
                 if (sameJSON(baseByKey[k], it)) return; // 手元では変更していない → 最新の内容を尊重
             } else if (k in remoteKeys) {
-                return; // 手元で新規追加したが、他の人も同時に追加済み → 先に保存された方を尊重
+                // 手元で新規追加したが、他の人も同時に追加済み → 先に保存された方を尊重。
+                // ただし最新の方がまだ答えていない（出欠表を開いたときに自動で足した行）で、手元が答えているなら手元を残す
+                // （保存に一度失敗したあとの保存で、保護者の答えが消えて「保存しました」と出ていた。2026-12-13）
+                var rr = remote.find(function(r) { return keyFn(r) === k; });
+                if (!(isBlankAnswer(rr) && !isBlankAnswer(it))) return;
             }
             var idx = result.findIndex(function(r) { return keyFn(r) === k; });
             if (idx >= 0) result[idx] = it; else result.push(it);
@@ -600,7 +621,7 @@ FCOjima.Carpool.Overview = FCOjima.Carpool.Overview || {};
 
     /** 順序つきリストの3方向マージ（要素の同一性は内容で判定） */
     function mergeList(base, local, remote, prepend) {
-        var J = function(x) { return JSON.stringify(x); };
+        var J = stableJSON;
         function unmatched(from, against) {
             var pool = Object.create(null);
             against.forEach(function(it) { var k = J(it); pool[k] = (pool[k] || 0) + 1; });
@@ -624,9 +645,11 @@ FCOjima.Carpool.Overview = FCOjima.Carpool.Overview || {};
             // 並び順（座席割り当てが車の順番を参照している）を崩さないよう置き換える
             // （件数が変わっても、同じ位置が入れ替わっていればその場の編集。以前は件数が同じときだけで、
             //  編集と追加を同時にすると編集した車が末尾へ移り、座席割り当ての車の順番がずれた）
-            if (addedSet.has(bi)) {
+            // ただし、ほかの人がその要素をすでに変えた・消した（最新に見つからない）ときは、手元の要素を
+            // 新しく足したものとして扱う（同じ保存で消した車の位置に足した別の車が失われていた。2026-12-13）
+            if (addedSet.has(bi) && ri >= 0) {
                 replaced.add(bi);
-                if (ri >= 0) result[ri] = local[bi];
+                result[ri] = local[bi];
                 return;
             }
             if (ri >= 0) result.splice(ri, 1);

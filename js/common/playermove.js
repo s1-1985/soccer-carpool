@@ -90,7 +90,7 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
      *   （参加の調整で別の予定へ移した子が、移動元の車の座席に残らないように。2026-12-04 ユーザー指示「移動と同時に自動で外す」）
      * @returns {Promise<Object|null>} 書き換える前の行（なければ null）
      */
-    function setRow(eventId, member, changes, seatsOut) {
+    function setRow(eventId, member, changes, seatsOut, flags) {
         var prev = null;
         return app.DB.updateEventData(eventId, function(data) {
             var list = (data && Array.isArray(data.attendance))
@@ -127,8 +127,10 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
                 if (moved) patch.assignments = asg;
             }
             // 出欠ページで参加者から外していた人なら、その記録も消す（参加者に戻す）
+            if (flags) flags.wasRemoved = false; // トランザクションはやり直されることがあるので毎回決め直す
             if (data && Array.isArray(data.attendanceRemoved) && data.attendanceRemoved.indexOf(member.name) !== -1) {
                 patch.attendanceRemoved = data.attendanceRemoved.filter(function(n) { return n !== member.name; });
+                if (flags) flags.wasRemoved = true;
             }
             return patch;
         }).then(function() { return prev; });
@@ -138,7 +140,7 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
      * 出欠の1行を、書き換える前の状態に戻す（もともと行がなかったなら行を消す）
      * @param {Array} [seats] - setRow で外した席。まだ空いていれば戻す
      */
-    function restoreRow(eventId, member, prev, seats) {
+    function restoreRow(eventId, member, prev, seats, wasRemoved) {
         return app.DB.updateEventData(eventId, function(data) {
             var list = (data && Array.isArray(data.attendance))
                 ? data.attendance.map(function(a) { return Object.assign({}, a); })
@@ -151,6 +153,13 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
                 list.splice(i, 1);
             }
             var patch = { attendance: list };
+            // 移動の前に出欠表から外していた人なら、外した記録も戻す（取り消すと、外したはずの子が
+            // 「未回答」で数えられ、参加予定にも出ていた。2026-12-13）
+            if (wasRemoved) {
+                var removed = (data && Array.isArray(data.attendanceRemoved)) ? data.attendanceRemoved.slice() : [];
+                if (removed.indexOf(member.name) === -1) removed.push(member.name);
+                patch.attendanceRemoved = removed;
+            }
             if (seats && seats.length && data && Array.isArray(data.assignments)) {
                 var asg = data.assignments.map(function(a) { return a ? JSON.parse(JSON.stringify(a)) : a; });
                 var back = false;
@@ -198,7 +207,9 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
                     if ((ev.extraPlayers || []).indexOf(member.name) === -1) ev.extraPlayers = (ev.extraPlayers || []).concat([member.name]);
                 });
             }
-            rec.prevTo = await setRow(toEv.id, member, { status: 'present', notes: '' });
+            var toFlags = {};
+            rec.prevTo = await setRow(toEv.id, member, { status: 'present', notes: '' }, null, toFlags);
+            rec.toWasRemoved = !!toFlags.wasRemoved;
             rec.toDone = true; // prevTo は「もとは行がなかった」で null になるので、済んだかは別の印で持つ
             if (fromEv) {
                 rec.fromSeats = [];
@@ -257,7 +268,7 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
             try { await restoreRow(rec.fromEv.id, rec.member, rec.prevFrom, rec.fromSeats); } catch (e) { undone.push('移動元の出欠'); console.warn('移動元の出欠を戻せませんでした:', e); }
         }
         if (rec.toDone) {
-            try { await restoreRow(rec.toEv.id, rec.member, rec.prevTo); } catch (e) { undone.push('移動先の出欠'); console.warn('移動先の出欠を戻せませんでした:', e); }
+            try { await restoreRow(rec.toEv.id, rec.member, rec.prevTo, null, rec.toWasRemoved); } catch (e) { undone.push('移動先の出欠'); console.warn('移動先の出欠を戻せませんでした:', e); }
         }
         if (rec.addedExtra) {
             try {
@@ -277,7 +288,7 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
         // 各ステップを個別に行い、失敗しても残りを続ける（以前は1つ目の失敗で止まり、出欠だけ戻って学年外の追加が残った）。
         // 失敗したステップは最後にまとめて投げる
         var failed = [];
-        try { await restoreRow(rec.toEv.id, rec.member, rec.prevTo); } catch (e) { failed.push('移動先の出欠'); console.warn(e); }
+        try { await restoreRow(rec.toEv.id, rec.member, rec.prevTo, null, rec.toWasRemoved); } catch (e) { failed.push('移動先の出欠'); console.warn(e); }
         if (rec.fromEv) {
             try { await restoreRow(rec.fromEv.id, rec.member, rec.prevFrom, rec.fromSeats); } catch (e) { failed.push('移動元の出欠'); console.warn(e); }
         }

@@ -102,9 +102,14 @@ FCOjima.Storage = FCOjima.Storage || {};
      */
     Storage.saveEvents = function(events) {
         safeSetItem(this.PREFIX + 'events', JSON.stringify(events));
+        // 戻り値: サーバーへ保存できたら true、失敗したら false になる Promise。
+        // 従来どおり待たずに呼んでもよい（失敗時の表示はここで行う）。
+        // 保存の完了を待ってから次の画面を出したいとき（まとめて追加など）だけ await する
         if (window.FCOjima && FCOjima.DB) {
-            FCOjima.DB.saveEvents(events).catch(e => reportSaveError('saveEvents', e));
+            return FCOjima.DB.saveEvents(events).then(function() { return true; })
+                .catch(function(e) { reportSaveError('saveEvents', e); return false; });
         }
+        return Promise.resolve(true);
     };
     
     /**
@@ -182,6 +187,7 @@ FCOjima.Storage = FCOjima.Storage || {};
      * @param {Array} logs - 既存のログ配列
      * @returns {Array} 更新されたログ配列
      */
+    var _logSeq = 0;
     Storage.addLog = function(type, action, details, logs, extra) {
         details = details || '';
         logs = logs || [];
@@ -193,8 +199,10 @@ FCOjima.Storage = FCOjima.Storage || {};
             ? window.FCOjima.Auth.getDisplayName()
             : 'システム';
         
-        // 各ログにユニークIDを付与
-        const logId = Date.now().toString() + Math.floor(Math.random() * 1000);
+        // 各ログにユニークIDを付与。同じミリ秒に続けて書くこと（予定をまとめて追加など）があるので、
+        // 端末ごとの通し番号も付ける（以前は乱数3桁だけで、同じ ID になると後のログがサーバーに保存されなかった。2026-12-13）
+        _logSeq = (_logSeq + 1) % 1000;
+        const logId = Date.now().toString() + String(Math.floor(Math.random() * 1000)).padStart(3, '0') + String(_logSeq).padStart(3, '0');
         
         // 削除のログには復元フラグを追加（1週間有効）
         const canRestore = action.includes('削除');

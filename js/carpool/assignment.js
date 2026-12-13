@@ -322,8 +322,13 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         var existingNames3 = new Set(filtered.map(function(m) { return N(m.name); }));
         var keep = new Set(app.Carpool.carOwners().concat(Assignment._availableCars().map(function(c) { return c.parent; })));
         Assignment._removableDrivers = new Set();
+        // いまどの車も運転していない人で、出欠で「不参加」の人は出さない（車をほかの人に運転を任せた持ち主・
+        // 前に運転手にした役員などが、不参加でも候補に出てランダムに割り当てで座席に入っていた。2026-12-13）
+        var drivingNow = new Set(Assignment._availableCars().map(function(c) { return N(c.parent); }));
+        var absentKeys = new Set(Array.from(absentNames).map(N));
         app.Carpool.driverPool().forEach(function(name) {
             if (existingNames3.has(N(name))) return;
+            if (absentKeys.has(N(name)) && !drivingNow.has(N(name))) return;
             var dm = members.find(function(x) { return x.name === name; }) ||
                 members.find(function(x) { return x.role !== 'player' && N(x.name) === N(name); });
             if (dm && dm.role === 'player') return;
@@ -992,16 +997,16 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         }
 
         // ── Step3b: 参加確定保護者を各車1名まで助手席優先で配置 ──
+        // 選手の席が足りなくならない範囲だけ（以前は保護者を先に満席まで入れてから選手を置いたため、
+        // 子の参加で数えられる保護者が多いと、席が全部保護者で埋まり選手が1人も乗れなかった。2026-12-13）
+        // 残りの保護者は選手のあと（Step4c）で空いた席に入れる
+        function freeSeatCount() {
+            return carSeatPools.reduce(function(sum, p) { return sum + p.front.length + p.middle.length + p.back.length; }, 0);
+        }
         var parentIdx = 0;
         for (var ci3b = 0; ci3b < drivers.length && parentIdx < uniqueParents.length; ci3b++) {
+            if (freeSeatCount() - 1 < sortedPlayers.length) break;
             if (assignOneSeat(uniqueParents[parentIdx], ci3b, ['front', 'middle', 'back'])) parentIdx++;
-        }
-        // 残りの保護者も配置
-        for (var ci3b = 0; ci3b < drivers.length && parentIdx < uniqueParents.length; ci3b++) {
-            while (parentIdx < uniqueParents.length) {
-                if (!assignOneSeat(uniqueParents[parentIdx], ci3b, ['front', 'middle', 'back'])) break;
-                parentIdx++;
-            }
         }
 
         // ── Step4: 選手を後列→中列→助手席の順（各車の学年グループまとめ配置）──
@@ -1064,16 +1069,29 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
                 var ri2 = Math.floor(Math.random() * allEmptySlots.length);
                 var target = allEmptySlots.splice(ri2, 1)[0];
                 carSeatsAssigned[target.carIdx][target.slot.type][target.slot.index] = playerName2;
+                // 使った席を車の空き席の一覧からも外す（このあと残りの保護者を空き席に入れるため）
+                var usedAt = carSeatsList[target.carIdx].indexOf(target.slot);
+                if (usedAt >= 0) carSeatsList[target.carIdx].splice(usedAt, 1);
+            }
+        }
+
+        // ── Step4c: 残りの保護者を空いている席に（助手席→中列→後列）──
+        var parentSeatOrder = { '助手席': 0, '中列': 1, '後列': 2 };
+        for (var ci4c = 0; ci4c < carSeatsList.length && parentIdx < uniqueParents.length; ci4c++) {
+            carSeatsList[ci4c].sort(function(a, b) { return parentSeatOrder[a.type] - parentSeatOrder[b.type] || a.index - b.index; });
+            while (parentIdx < uniqueParents.length && carSeatsList[ci4c].length > 0) {
+                var pslot = carSeatsList[ci4c].shift();
+                carSeatsAssigned[ci4c][pslot.type][pslot.index] = uniqueParents[parentIdx];
+                parentIdx++;
             }
         }
 
         // ── Step5: 結果を保存 ──
         drivers.forEach(function(driver, ci) {
-            app.Carpool.appData.assignments.push({
-                carIndex: ci,
-                driver: driver.parent,
-                seats: carSeatsAssigned[ci]
-            });
+            var entry = { carIndex: ci, driver: driver.parent, seats: carSeatsAssigned[ci] };
+            var owner = app.Utils.carOwner(driver);
+            if (owner) entry.owner = owner;
+            app.Carpool.appData.assignments.push(entry);
         });
 
         // targetPlayers を残り分に更新（通知用）。乗れなかった指導者・保護者も数える
@@ -1084,9 +1102,13 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         app.Carpool.saveData();
         this.updateAssignments();
         
-        // 割り当てられなかった選手がいれば通知
-        if (targetPlayers.length > 0) {
-            UI.showAlert(`注意: ${targetPlayers.length}名のメンバーに乗車スペースがありません。必要に応じて手動で調整してください。`);
+        // 割り当てられなかった選手がいれば通知（選手と大人を分けて数える。選手が全員乗れていれば、そう分かるように）
+        var leftAdults = targetPlayers.length - unassigned.length;
+        if (unassigned.length > 0) {
+            UI.showAlert(`注意: 選手${unassigned.length}名${leftAdults > 0 ? '・大人' + leftAdults + '名' : ''}に乗車スペースがありません。必要に応じて手動で調整してください。`);
+            console.log(`未割り当てのメンバー: ${targetPlayers.length}人`);
+        } else if (targetPlayers.length > 0) {
+            UI.showAlert(`選手は全員割り当てました。大人${leftAdults}名は席が足りず配置待ちに残っています。乗る人は手で座席に置いてください。`);
             console.log(`未割り当てのメンバー: ${targetPlayers.length}人`);
         } else {
             UI.showAlert('乗車割り当てが完了しました！');
@@ -1128,11 +1150,12 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
             const driverSeat = carLayout.querySelector('.seat.driver-seat');
             const driver = driverSeat ? (driverSeat.dataset.person || '') : '';
             
-            assignments.push({
-                carIndex,
-                driver,
-                seats
-            });
+            // 車の持ち主も残す（運転手が未定の車と、提供をやめた車の割り当てを取り違えないように。Utils.matchAssignmentsToCars）
+            const carData = Assignment._availableCars()[carIndex];
+            const entry = { carIndex, driver, seats };
+            const owner = carData ? app.Utils.carOwner(carData) : '';
+            if (owner) entry.owner = owner;
+            assignments.push(entry);
         });
         
         // 割り当て結果を保存
@@ -1440,6 +1463,8 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
                 var seat = document.querySelector(
                     '.seat[data-car-index="' + d.fromCarIndex + '"][data-seat-type="' + d.fromSeatType + '"][data-seat-index="' + d.fromSeatIndex + '"]'
                 );
+                // 兄弟児など（車の提供で登録したメンバー外乗員）は配置待ちに戻せない（戻すと名前が消え、その席に別の人が入った。2026-12-13）
+                if (seat && seat.dataset.isExtraPassenger === 'true') { UI.showAlert(Assignment._extraPassengerMoveMessage(seat), 'warning'); return; }
                 if (seat) { Assignment.clearSeat(seat); Assignment.saveAssignments(); Assignment.updateMembersList(); }
             }
         });
@@ -1683,7 +1708,9 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
                         const seat = document.querySelector(
                             `.seat[data-car-index="${jsonData.fromCarIndex}"][data-seat-type="${jsonData.fromSeatType}"][data-seat-index="${jsonData.fromSeatIndex}"]`
                         );
-                        if (seat) {
+                        if (seat && seat.dataset.isExtraPassenger === 'true') {
+                            UI.showAlert(Assignment._extraPassengerMoveMessage(seat), 'warning');
+                        } else if (seat) {
                             Assignment.clearSeat(seat);
                             Assignment.saveAssignments();
                             Assignment.updateMembersList();
@@ -2668,6 +2695,11 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
             UI.showAlert(occupant + 'さん（兄弟児など）の席です。ほかの空いている席に入れてください', 'warning');
         }
         return true;
+    };
+
+    /** 兄弟児などを配置待ちに戻そうとしたときの案内 */
+    Assignment._extraPassengerMoveMessage = function(seat) {
+        return (seat.dataset.person || '') + 'さん（兄弟児など）は配置待ちに戻せません。乗せないときは、車の提供の画面でその車の同乗者から外してください';
     };
 
     Assignment._isExtraPassengerName = function(name) {

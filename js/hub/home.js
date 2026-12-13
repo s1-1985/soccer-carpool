@@ -86,7 +86,10 @@ FCOjima.Hub.Home = FCOjima.Hub.Home || {};
         var end = new Date(); end.setDate(end.getDate() + WEEK_DAYS - 1);
         var to = iso(end);
         return (app.Hub.events || []).filter(function(ev) {
-            return ev && ev.type !== 'nighter' && String(ev.date) >= from && String(ev.date) <= to;
+            // 日付が YYYY-MM-DD でない予定（古いデータの "2026/1/5" など）は文字列の大小比較が
+            // 当てにならず、ずっと先の予定や過去の予定が「今週」に紛れ込むので外す
+            return ev && ev.type !== 'nighter' && /^\d{4}-\d{2}-\d{2}$/.test(String(ev.date)) &&
+                String(ev.date) >= from && String(ev.date) <= to;
         }).slice().sort(Utils().compareEvents);
     }
 

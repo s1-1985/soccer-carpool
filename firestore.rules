@@ -355,7 +355,11 @@ service cloud.firestore {
           && request.resource.data.get('action', '') is string && request.resource.data.get('action', '').size() <= 200
           && request.resource.data.get('details', '') is string && request.resource.data.get('details', '').size() <= 2000
           && request.resource.data.get('user', '') is string && request.resource.data.get('user', '').size() <= 100
-          && request.resource.data.get('canRestore', false) is bool;
+          && request.resource.data.get('canRestore', false) is bool
+          // 予定の ID と復元の期限も長さを制限する（この2つだけ形を確かめておらず、大きな値を入れられた。2026-12-13）
+          && request.resource.data.get('eventId', '') is string && request.resource.data.get('eventId', '').size() <= 40
+          && (request.resource.data.get('restoreDeadline', null) == null
+              || (request.resource.data.get('restoreDeadline', null) is string && request.resource.data.get('restoreDeadline', '').size() <= 40));
         allow update: if false;
         allow delete: if isAuth() && isAdmin(teamId);
       }

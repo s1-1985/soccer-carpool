@@ -54,7 +54,14 @@ FCOjima.Hub.BulkAdd = FCOjima.Hub.BulkAdd || {};
         m.innerHTML = '<div class="modal-content ba-content"><span class="close" aria-label="閉じる">&times;</span>' +
             '<h2 class="ba-title">予定をまとめて追加</h2><div class="ba-body"></div></div>';
         document.body.appendChild(m);
-        var close = function() { m.style.display = 'none'; };
+        var close = function() {
+            if (B._saving) return; // 保存中は閉じない（結果の表示先がなくなるため）
+            // 入力途中の行があるときは、うっかり外側をタップして消えないよう確認する
+            // （B._rows は保存や行の追加の時にしか更新されないので、画面の入力欄を直接見る）
+            var typed = !B._created && Array.prototype.some.call(m.querySelectorAll('.b-title, .b-venue, .b-memo'), function(el) { return el.value.trim(); });
+            if (typed && !app.UI.showConfirm('入力中の予定は保存されずに消えます。閉じますか？')) return;
+            m.style.display = 'none';
+        };
         m.querySelector('.close').addEventListener('click', close);
         m.addEventListener('click', function(e) { if (e.target === m) close(); });
         return m;
@@ -134,6 +141,7 @@ FCOjima.Hub.BulkAdd = FCOjima.Hub.BulkAdd || {};
         if (rows.some(function(r) { return !isDate(r.date); })) { app.UI.showAlert('日付を選んでいない行があります', 'warning'); return; }
         var noGrade = rows.filter(function(r) { return !r.target.length; });
         if (noGrade.length && !app.UI.showConfirm('学年を選んでいない予定が ' + noGrade.length + '件あります（全員が対象になります）。このまま作りますか？')) return;
+        if (B._saving) return; // 二度押しで同じ予定が二重にできないように
         var base = Date.now();
         var created = [];
         rows.forEach(function(r, i) {
@@ -145,14 +153,33 @@ FCOjima.Hub.BulkAdd = FCOjima.Hub.BulkAdd || {};
             };
             app.Hub.events.push(ev);
             created.push(ev);
-            app.Hub.logs = app.Storage.addLog('calendar', 'イベント追加', '「' + r.title + '」（' + r.date + '）', app.Hub.logs, { eventId: id });
         });
-        app.Storage.saveEvents(app.Hub.events);
-        if (app.Hub.Calendar) { app.Hub.Calendar.renderCalendar(); app.Hub.Calendar.renderEventsList(); }
-        app.UI.showAlert(created.length + '件の予定を作りました', 'success');
-        B._rows = null;
-        B._created = created.slice().sort(U().compareEvents);
-        B.render();
+        B._saving = true;
+        var btn = document.querySelector('#bulk-add-modal .ba-save');
+        if (btn) { btn.disabled = true; btn.textContent = '保存しています…'; }
+        // サーバーへの保存が終わってから「作りました」とLINE用の文を出す。
+        // 以前は保存を待たずに完了画面を出していたため、保存に失敗しても（電波が悪い等）
+        // 作れたように見え、存在しない予定をLINEで知らせてしまうことがあった
+        return Promise.resolve(app.Storage.saveEvents(app.Hub.events)).then(function(ok) {
+            B._saving = false;
+            if (ok === false) {
+                // 保存できなかった予定は手元からも外し、入力した行はそのまま残してやり直せるようにする
+                var ids = created.map(function(ev) { return String(ev.id); });
+                app.Hub.events = app.Hub.events.filter(function(ev) { return ids.indexOf(String(ev.id)) === -1; });
+                if (app.Hub.Calendar) { app.Hub.Calendar.renderCalendar(); app.Hub.Calendar.renderEventsList(); }
+                B.render();
+                return false;
+            }
+            created.forEach(function(ev) {
+                app.Hub.logs = app.Storage.addLog('calendar', 'イベント追加', '「' + ev.title + '」（' + ev.date + '）', app.Hub.logs, { eventId: ev.id });
+            });
+            if (app.Hub.Calendar) { app.Hub.Calendar.renderCalendar(); app.Hub.Calendar.renderEventsList(); }
+            app.UI.showAlert(created.length + '件の予定を作りました', 'success');
+            B._rows = null;
+            B._created = created.slice().sort(U().compareEvents);
+            B.render();
+            return true;
+        });
     };
 
     /** 作った予定を保護者に知らせる文（予定の一覧と「参加予定」で答えるリンク） */

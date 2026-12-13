@@ -273,6 +273,13 @@ FCOjima.Hub.Venues = FCOjima.Hub.Venues || {};
         var events = app.Hub.events || [];
         var targets = events.filter(function(ev) { return ev.venue === oldName || ev.meetingPlace === oldName; });
         if (targets.length === 0) return;
+        // 会場の権限だけで予定の権限がない人が変えると、予定の保存がサーバーで拒否されて
+        // 「保存に失敗しました」と出るうえ、手元の予定だけ名前が変わった状態になる。
+        // 予定を直せる人にだけ聞き、それ以外は予定を直せる人に頼むよう伝える
+        if (!(app.Auth && app.Auth.can && app.Auth.can('events'))) {
+            UI.showAlert('「' + oldName + '」を使っている予定が' + targets.length + '件あります。予定の会場名は、予定を編集できる人に直してもらってください', 'info', 8000);
+            return;
+        }
         if (!UI.showConfirm('「' + oldName + '」を会場・集合場所にしている予定が' + targets.length + '件あります。\n予定の会場名も「' + newName + '」に変更しますか？')) return;
         targets.forEach(function(ev) {
             if (ev.venue === oldName) ev.venue = newName;
