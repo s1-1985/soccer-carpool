@@ -162,7 +162,7 @@ FCOjima.DB = FCOjima.DB || {};
     DB.normalizeEventData = function(data) {
         if (!data || typeof data !== 'object') return data;
         var isObj = function(x) { return x && typeof x === 'object' && !Array.isArray(x); };
-        ['attendance', 'carRegistrations', 'assignments', 'notifications', 'comments'].forEach(function(k) {
+        ['attendance', 'carRegistrations', 'assignments', 'assignmentsFrom', 'notifications', 'comments'].forEach(function(k) {
             if (data[k] === undefined) return;
             data[k] = toArray(data[k]).filter(isObj);
         });

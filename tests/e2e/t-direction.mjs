@@ -53,6 +53,14 @@ chk('行きのみは帰りに、帰りのみは行きに数えない（行き 6�
 chk('往復の車だけなら今までどおり（7・片道なし）', u.both.to === 7 && u.both.from === 7 && u.both.seats === 7 && !u.both.oneWay, JSON.stringify(u.both));
 chk('表示の文: 片道ありは「行き 6・帰り 3」、往復だけは「3」', u.txt1 === '行き 6・帰り 3' && u.txt2 === '3', JSON.stringify(u));
 
+// 名前を変えると帰りの表（assignmentsFrom）の名前も変わる
+await page.waitForFunction(() => FCOjima.Hub && FCOjima.Hub.Members && FCOjima.Hub.Members._renameInEventData, null, { timeout: 30000 });
+const rn = await page.evaluate(() => FCOjima.Hub.Members._renameInEventData({
+  assignments: [{ carIndex: 0, driver: '保護者 一', seats: { '中列': { 0: '選手 1' } } }],
+  assignmentsFrom: [{ carIndex: 0, driver: '保護者 一', seats: { '中列': { 1: '選手 1' } } }]
+}, '選手 1', '選手 いち'));
+chk('名前を変えると、行き・帰りの両方の表の名前が変わる', JSON.stringify(rn.assignments).includes('選手 いち') && JSON.stringify(rn.assignmentsFrom).includes('選手 いち'), JSON.stringify(rn));
+
 // HUB の今週の予定の状況
 await page.waitForSelector('.hh-week-row .hh-chip', { timeout: 30000 });
 await page.waitForTimeout(1200);
@@ -87,12 +95,89 @@ await page.goto(BASE + `/carpool/assignments.html?event=${EV}`);
 await page.waitForFunction(() => document.querySelectorAll('.car-layout').length === 2, null, { timeout: 30000 });
 await page.waitForTimeout(800);
 const bar = await page.evaluate(() => (document.getElementById('assignment-stats-bar-nav') || document.getElementById('assignment-stats-bar-fs')).innerText.replace(/\s+/g, ''));
-chk('割り当て: 座席数を「行き 6 帰り 3」と出す（空席は配置表の席で 6）', /座席数行き6帰り3/.test(bar) && /空席6/.test(bar), bar);
+// 割り当ても行き・帰りに分けたので、集計はいまの向き（はじめは行き）の車と席だけ
+chk('割り当て: 集計は「行き｜車両2…座席数6」（いまの向きの車と席）', /^行き｜車両2｜参加人数5\/座席数6｜配置済0｜空席6/.test(bar), bar);
 await page.goto(BASE + `/carpool/assignments.html?event=${E2}`);
 await page.waitForFunction(() => document.querySelectorAll('.car-layout').length === 2, null, { timeout: 30000 });
 await page.waitForTimeout(800);
 const bar2 = await page.evaluate(() => (document.getElementById('assignment-stats-bar-nav') || document.getElementById('assignment-stats-bar-fs')).innerText.replace(/\s+/g, ''));
 chk('割り当て: 往復だけなら今までどおり「座席数 6」', /座席数6/.test(bar2) && !/行き/.test(bar2), bar2);
+
+
+// ---- 座席の割り当ても行き・帰りに分ける（2026-12-17「割り当ても分ける。行き帰りが同じ場合はひとつで」） ----
+const { get } = await import('./lib.mjs');
+const dirInfo = () => page.evaluate(() => ({
+  toggle: !!document.querySelector('#direction-toggle') && document.querySelector('#direction-toggle').style.display !== 'none',
+  active: (document.querySelector('#direction-toggle .direction-btn.active') || {}).textContent || '',
+  cars: [...document.querySelectorAll('.car-layout')].map(l => (l.querySelector('.seat.driver-seat') || {}).dataset.person || ''),
+  seated: [...document.querySelectorAll('.car-layout .seat.filled[data-person]')].map(s => s.dataset.person),
+  dock: [...document.querySelectorAll('#members-container .member-item')].map(m => m.dataset.name)
+}));
+await page.goto(BASE + `/carpool/assignments.html?event=${E2}`);
+await page.waitForFunction(() => document.querySelectorAll('.car-layout').length === 2, null, { timeout: 30000 });
+await page.waitForTimeout(500);
+let di = await dirInfo();
+chk('往復の車だけの予定は、行き・帰りの切り替えを出さない（1つの表）', !di.toggle && di.cars.length === 2, JSON.stringify(di));
+
+await page.goto(BASE + `/carpool/assignments.html?event=${EV}`);
+await page.waitForFunction(() => document.querySelector('#direction-toggle .direction-btn.active'), null, { timeout: 30000 });
+await page.waitForTimeout(500);
+di = await dirInfo();
+chk('片道の車がある予定は「行き」「帰り」を切り替えられ、はじめは行き（行きのみの車も出る）', di.toggle && di.active === '行き' && di.cars.length === 2, JSON.stringify(di));
+// 行き: 保護者 一 の車に 選手1・2、保護者 二（行きのみ）の車に 選手3
+await page.evaluate(() => {
+  const A = FCOjima.Carpool.Assignment;
+  const seat = (ci, t, i) => document.querySelector(`.car-layout[data-car-index="${ci}"] .seat[data-seat-type="${t}"][data-seat-index="${i}"]`);
+  A.setSeatOccupant(seat(0, '中列', 0), '選手 1');
+  A.setSeatOccupant(seat(0, '中列', 1), '選手 2');
+  A.setSeatOccupant(seat(1, '中列', 0), '選手 3');
+  A.saveAssignments(); A.updateMembersList();
+});
+let d = await (async () => { await page.evaluate(() => FCOjima.Carpool.whenSaved()); return get(`${T}/eventData/${EV}`); })();
+chk('行きの割り当ては assignments に保存（帰りの表はまだない）', JSON.stringify(d.assignments).includes('選手 3') && !(d.assignmentsFrom && d.assignmentsFrom.length), JSON.stringify({ a: d.assignments, f: d.assignmentsFrom }));
+
+await page.tap('#direction-toggle .direction-btn[data-dir="from"]');
+await page.waitForTimeout(400);
+di = await dirInfo();
+const note = await page.evaluate(() => document.querySelector('#direction-toggle .direction-note').textContent);
+chk('帰り: 行きのみの車は出ず、まだ帰りを決めていなければ行きと同じ並び。行きのみの車の人（選手3・保護者 二）は配置待ちに出る',
+  di.active === '帰り' && di.cars.length === 1 && di.cars[0] === '保護者 一' && di.seated.includes('選手 1') && di.seated.includes('選手 2') &&
+  di.dock.includes('選手 3') && di.dock.includes('保護者 二') && /行きと同じ/.test(note), JSON.stringify({ di, note }));
+const barFrom = await page.evaluate(() => document.getElementById('assignment-stats-bar-nav').innerText.replace(/\s+/g, ''));
+chk('帰りの集計は「帰り｜車両1…座席数3」', /^帰り｜車両1｜参加人数\d+\/座席数3/.test(barFrom), barFrom);
+// 帰り: 選手2 を外して 選手3 を乗せる
+await page.evaluate(() => {
+  const A = FCOjima.Carpool.Assignment;
+  const seat = (t, i) => document.querySelector(`.car-layout[data-car-index="0"] .seat[data-seat-type="${t}"][data-seat-index="${i}"]`);
+  A.clearSeat(seat('中列', 1));
+  A.setSeatOccupant(seat('中列', 1), '選手 3');
+  A.saveAssignments(); A.updateMembersList();
+});
+await page.evaluate(() => FCOjima.Carpool.whenSaved());
+d = await get(`${T}/eventData/${EV}`);
+const fromTxt = JSON.stringify(d.assignmentsFrom || []);
+chk('帰りの割り当ては assignmentsFrom に保存し、行きは変わらない', fromTxt.includes('選手 3') && !fromTxt.includes('選手 2') && JSON.stringify(d.assignments).includes('選手 2'), JSON.stringify({ a: d.assignments, f: d.assignmentsFrom }));
+await page.tap('#direction-toggle .direction-btn[data-dir="to"]');
+await page.waitForTimeout(400);
+di = await dirInfo();
+chk('行きに戻すと行きの並び（選手1・2・3）', ['選手 1', '選手 2', '選手 3'].every(n => di.seated.includes(n)) && di.cars.length === 2, JSON.stringify(di));
+
+// 概要の「割り当て」: 行き・帰りの両方で席がある人だけ（選手1・3 = 2人）
+await page.goto(BASE + `/carpool/index.html?event=${EV}`);
+await page.waitForSelector('#status-summary .ov-card', { timeout: 30000 });
+await page.waitForTimeout(1200);
+const card2 = await page.evaluate(() => document.getElementById('status-summary').innerText.replace(/\s+/g, ''));
+chk('配車の概要の割り当ては、行きと帰りの両方で席がある人を数える（選手1・3 → 2/5）', /2人割り当て済み|割り当て2\/5|2\/5/.test(card2), card2);
+// 乗る車の表示（Utils.carOf）
+const cars2 = await page.evaluate(() => {
+  const ed = FCOjima.Carpool.appData;
+  const t = n => FCOjima.Hub && FCOjima.Hub.MyEvents ? '' : n;
+  return ['選手 1', '選手 2', '選手 3'].map(n => FCOjima.Utils.carOf(ed, n));
+});
+chk('乗る車: 行き帰り同じなら1つ、違えば行き・帰りを分けて返す',
+  !cars2[0].split && cars2[0].driver === '保護者 一' &&
+  cars2[1].split && cars2[1].go.driver === '保護者 一' && cars2[1].back === null &&
+  cars2[2].split && cars2[2].go.driver === '保護者 二' && cars2[2].back.driver === '保護者 一', JSON.stringify(cars2));
 
 chk('ページエラーなし', errs.filter(e => !/favicon|manifest|net::ERR|404|open-meteo|gsi|storage/i.test(e)).length === 0, errs.join(' | ').slice(0, 200));
 await ctx.close();

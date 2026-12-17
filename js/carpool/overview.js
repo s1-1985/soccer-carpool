@@ -556,6 +556,8 @@ FCOjima.Carpool.Overview = FCOjima.Carpool.Overview || {};
         attendance:        { mode: 'keyed', key: function(a) { return a ? String(a.name) : ''; } },
         carRegistrations:  { mode: 'list' },
         assignments:       { mode: 'replace' },
+        // 帰りの座席の割り当て（行きのみ・帰りのみの車がある予定だけ。空なら行きと同じ。Utils.directionAssignments）
+        assignmentsFrom:   { mode: 'replace' },
         notifications:     { mode: 'prepend' },
         comment:           { mode: 'replace', empty: '' },
         comments:          { mode: 'prepend' },
