@@ -74,7 +74,8 @@ await page.waitForTimeout(400);
 const toast = await page.evaluate(() => [...document.querySelectorAll('.toast-notification')].map(t => t.textContent).pop() || '');
 // 席は 助手席1＋中列1（車0）＝2。座る人: 鈴木（帯同）・選手2 → 1人乗れない
 chk('ランダム割り当ては、いまの割り当てを消す前に確かめる', dialogs.some(m => /ランダムに割り当て直しますか/.test(m)), JSON.stringify(dialogs));
-chk('席が足りないとき、乗れなかった人数（大人も含む）を知らせる', /1名のメンバーに乗車スペースがありません/.test(toast), toast);
+// 2026-12-13（#148）から選手と大人を分けて数える。帯同の鈴木が乗り、選手が1人乗れない
+chk('席が足りないとき、乗れなかった人数を選手と大人に分けて知らせる', /選手1名に乗車スペースがありません/.test(toast) && !/大人/.test(toast), toast);
 
 // D) 車提供の「必要 N席」に帯同指導者も入る（概要と同じ数え方）
 await page.goto(BASE + '/carpool/cars.html?event=' + EV);

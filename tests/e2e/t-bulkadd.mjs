@@ -14,11 +14,13 @@ await put(`${T}/venues/v2`, { name: 'みどり市人工芝', address: '群馬県
 await makeUser('officer@example.com', '役員 一郎', 'officer');
 await makeUser('ogawa@example.com', '小川 恵', 'parent', { childrenIds: ['p31'] });
 
+const dialogs = [];
+let dismissDup = false;
 async function openHub(email, name, url = '/hub/index.html') {
   const ctx = await context({ email, name });
   const page = await ctx.newPage();
   const errs = watchErrors(page);
-  page.on('dialog', d => d.accept());
+  page.on('dialog', d => { dialogs.push(d.message()); return /同じ日に同じタイトル/.test(d.message()) && dismissDup ? d.dismiss() : d.accept(); });
   await page.goto(BASE + url);
   await page.waitForFunction(() => window.FCOjima && FCOjima.Hub && FCOjima.Hub._eventsUnsub, null, { timeout: 30000 });
   await page.waitForTimeout(900);
@@ -91,6 +93,23 @@ async function openHub(email, name, url = '/hub/index.html') {
   await page.click('.ba-save');
   await page.waitForTimeout(800);
   chk('日付のない行があると作らない', !(await list(`${T}/events`)).some(e => e.title === '日付なし'));
+  // 同じ日・同じタイトルの予定がもうあれば確かめる（2回保存して二重にしない）
+  const r0 = page.locator('.ba-row').first();
+  await r0.locator('.b-date').fill(D1);
+  await r0.locator('.b-title').fill('渡良瀬 ');
+  await r0.locator('.b-grades input[value="5"]').check();
+  dialogs.length = 0; dismissDup = true;
+  await page.click('.ba-save');
+  await page.waitForTimeout(800);
+  const n1 = (await list(`${T}/events`)).filter(e => e.title.trim() === '渡良瀬' && e.date === D1).length;
+  chk('同じ日に同じタイトルの予定があると確かめ、やめれば作らない', dialogs.some(m => /同じ日に同じタイトル/.test(m) && /渡良瀬/.test(m)) && n1 === 1, JSON.stringify({ dialogs, n1 }));
+  dismissDup = false;
+  await page.click('.ba-save');
+  await page.waitForSelector('#bulk-add-modal .ba-done', { timeout: 10000 });
+  await page.waitForTimeout(1000);
+  const all = await list(`${T}/events`);
+  const n2 = all.filter(e => e.title.trim() === '渡良瀬' && e.date === D1).length;
+  chk('確かめて「はい」なら作る（ID はほかの予定と重ならない）', n2 === 2 && new Set(all.map(e => e.id)).size === all.length, JSON.stringify({ n2, ids: all.map(e => e.id) }));
   chk('ページエラーなし', errs.filter(e => !/favicon|manifest|net::ERR|404/.test(e)).length === 0, errs.join(' | ').slice(0, 200));
   await ctx.close();
 }

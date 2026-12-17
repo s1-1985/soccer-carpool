@@ -142,7 +142,23 @@ FCOjima.Hub.BulkAdd = FCOjima.Hub.BulkAdd || {};
         var noGrade = rows.filter(function(r) { return !r.target.length; });
         if (noGrade.length && !app.UI.showConfirm('学年を選んでいない予定が ' + noGrade.length + '件あります（全員が対象になります）。このまま作りますか？')) return;
         if (B._saving) return; // 二度押しで同じ予定が二重にできないように
+        // 同じ日・同じタイトルの予定（もうカレンダーにある・この画面で2行入れた）は確かめる（2回保存して二重になるのを防ぐ）
+        var key = function(date, title) { return date + '|' + (U().normalizeName ? U().normalizeName(title) : String(title).replace(/\s+/g, '')); };
+        var have = {};
+        (app.Hub.events || []).forEach(function(ev) { if (ev && isDate(ev.date)) have[key(ev.date, ev.title || '')] = true; });
+        var seen = {};
+        var dups = [];
+        rows.forEach(function(r) {
+            var k = key(r.date, r.title);
+            if (have[k] || seen[k]) dups.push(md(r.date) + ' ' + r.title);
+            seen[k] = true;
+        });
+        if (dups.length && !app.UI.showConfirm('同じ日に同じタイトルの予定があります。\n' + dups.join('\n') + '\nこのまま作りますか？')) return;
+        // ID はほかの予定と重ならないように（数ミリ秒のうちに続けて保存したとき）
+        var used = {};
+        (app.Hub.events || []).forEach(function(ev) { if (ev) used[String(ev.id)] = true; });
         var base = Date.now();
+        while (rows.some(function(r, i) { return used[String(base + i)]; })) base += rows.length;
         var created = [];
         rows.forEach(function(r, i) {
             var id = base + i;
