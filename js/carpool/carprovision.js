@@ -270,8 +270,8 @@ FCOjima.Carpool.CarProvision = FCOjima.Carpool.CarProvision || {};
         const statsDiv = document.getElementById('car-stats');
         if (statsDiv) {
             const available = carRegistrations.filter(function(c) { return c.canDrive !== 'no'; });
-            // 乗車可能な席の数（兄弟児などが乗る席は除く）
-            const totalSeats = available.reduce(function(sum, car) { return sum + FCOjima.Utils.carOpenSeats(car); }, 0);
+            // 乗車可能な席の数（兄弟児などが乗る席は除く）。行きのみ・帰りのみの車があれば、行きと帰りに分けて数える
+            const ds = FCOjima.Utils.directionSeats(available);
             const extraTotal = available.reduce(function(sum, car) { return sum + FCOjima.Utils.carExtraCount(car); }, 0);
             // 必要な席: 出欠で「参加」の人・帯同指導者・運転を替わった車の持ち主など（運転する人を除く。概要と同じ数え方）
             const presentCount = FCOjima.Carpool.seatNeeders().length;
@@ -279,7 +279,7 @@ FCOjima.Carpool.CarProvision = FCOjima.Carpool.CarProvision || {};
             statsDiv.innerHTML =
                 '<div class="stat-item"><span class="stat-label">車両数</span><span class="stat-value">' + carRegistrations.length + '台</span></div>' +
                 '<div class="stat-item"><span class="stat-label">提供可能</span><span class="stat-value">' + available.length + '台</span></div>' +
-                '<div class="stat-item"><span class="stat-label">乗車可能</span><span class="stat-value">' + totalSeats + '席' + requiredSeatsLabel + '</span></div>' +
+                '<div class="stat-item"><span class="stat-label">乗車可能</span><span class="stat-value">' + FCOjima.Utils.directionSeatsText(ds) + '席' + requiredSeatsLabel + '</span></div>' +
                 (extraTotal > 0 ? '<div class="stat-item stat-note"><span class="stat-label">兄弟児など</span><span class="stat-value">' + extraTotal + '人（座席数から除いています）</span></div>' : '');
         }
     };

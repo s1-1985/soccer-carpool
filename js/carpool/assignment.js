@@ -2930,6 +2930,8 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         var totalSeats = availableCars.reduce(function(sum, car) {
             return sum + Utils.carOpenSeats(car);
         }, 0);
+        // 行きのみ・帰りのみの車があれば、座席数は行き・帰りに分けて出す（空席は配置表の席で数える）
+        var ds = Utils.directionSeats(availableCars);
 
         // 配置済（荷物・兄弟児などを除く）
         var assignedCount = 0;
@@ -2950,7 +2952,7 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         var html =
             '<span class="stats-item"><span class="stats-label">車両</span><span class="stats-value">' + carCount + '</span></span>' +
             '<span class="stats-sep">｜</span>' +
-            '<span class="stats-item"><span class="stats-label">参加人数</span><span class="stats-value">' + participantCount + '</span><span class="stats-label">/座席数</span><span class="stats-value">' + totalSeats + '</span></span>' +
+            '<span class="stats-item"><span class="stats-label">参加人数</span><span class="stats-value">' + participantCount + '</span><span class="stats-label">/座席数</span><span class="stats-value">' + Utils.directionSeatsText(ds, ' ') + '</span></span>' +
             '<span class="stats-sep">｜</span>' +
             '<span class="stats-item"><span class="stats-label">配置済</span><span class="stats-value">' + assignedCount + '</span></span>' +
             '<span class="stats-sep">｜</span>' +
