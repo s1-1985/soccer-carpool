@@ -2984,10 +2984,6 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         ];
         if (!bars[0] && !bars[1]) return;
 
-        // 参加人数：指導者+選手+保護者（欠席者除く、運転手除く、メンバー外乗員除く）
-        // 対象者算出はgetEventFilteredMembersに一本化
-        var eligibleAll = Assignment.getEventFilteredMembers();
-
         // 運転手名セット・車両数
         var carRegistrations = app.Carpool.appData.carRegistrations || [];
         // 行き・帰りに分けているときは、いまの向きで走る車だけ
@@ -2995,8 +2991,18 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         var driverNames = new Set(availableCars.map(function(c) { return app.Utils.normalizeName(c.parent); }));
         var carCount = availableCars.length;
 
-        // 参加人数（運転手除く）
-        var participantCount = eligibleAll.filter(function(m) { return !driverNames.has(app.Utils.normalizeName(m.name)); }).length;
+        // 参加人数 = 座席が要る人（出欠で「参加」の人・帯同指導者・運転を替わった車の持ち主など。運転する人を除く）。
+        // 概要・車提供の「必要 N席」と同じ数え方。以前は参加する選手の保護者（出欠で答えていない人）まで数えていた
+        // （2026-12-17 ユーザーの判断「保護者を外す」。保護者が乗るなら出欠で「参加」と答えれば数えられる）
+        var needKeys = new Set(app.Carpool.seatNeeders().map(app.Utils.normalizeName));
+        // 行き・帰りに分けているときは、いまの向きで走らない車の運転手も座席が要る
+        if (Assignment._dir) {
+            carRegistrations.forEach(function(c) {
+                if (c.canDrive !== 'no' && !Assignment._shownCar(c) && c.parent) needKeys.add(app.Utils.normalizeName(c.parent));
+            });
+        }
+        driverNames.forEach(function(k) { needKeys.delete(k); });
+        var participantCount = needKeys.size;
 
         // 座席数 = 乗車可能な席（運転手席と、車提供で登録した兄弟児などが乗る席を除く。参加人数にも
         // 兄弟児などは入らないので、同じ基準で比べる）

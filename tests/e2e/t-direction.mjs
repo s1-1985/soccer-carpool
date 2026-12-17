@@ -9,6 +9,8 @@ for (let i = 1; i <= 5; i++) await put(`${T}/members/p${i}`, { name: `選手 ${i
 await put(`${T}/members/f1`, { name: '保護者 一', role: 'mother', childrenIds: ['p1'] });
 await put(`${T}/members/f2`, { name: '保護者 二', role: 'father', childrenIds: ['p2'] });
 await put(`${T}/members/o1`, { name: '役員 花子', role: 'officer' });
+// 運転しない保護者（子供は参加）。出欠で答えていないので割り当ての「参加人数」には数えない（2026-12-17「保護者を外す」）
+await put(`${T}/members/f3`, { name: '保護者 三', role: 'mother', childrenIds: ['p3'] });
 await put(`${T}/events/${EV}`, { title: '片道あり', date: '2026-12-19', type: 'game', target: ['3'] });
 await put(`${T}/events/${E2}`, { title: '往復だけ', date: '2026-12-20', type: 'game', target: ['3'] });
 const att = [1, 2, 3, 4, 5].map(i => ({ name: `選手 ${i}`, status: 'present', notes: '' }));
@@ -101,7 +103,7 @@ await page.goto(BASE + `/carpool/assignments.html?event=${E2}`);
 await page.waitForFunction(() => document.querySelectorAll('.car-layout').length === 2, null, { timeout: 30000 });
 await page.waitForTimeout(800);
 const bar2 = await page.evaluate(() => (document.getElementById('assignment-stats-bar-nav') || document.getElementById('assignment-stats-bar-fs')).innerText.replace(/\s+/g, ''));
-chk('割り当て: 往復だけなら今までどおり「座席数 6」', /座席数6/.test(bar2) && !/行き/.test(bar2), bar2);
+chk('割り当て: 往復だけなら今までどおり「座席数 6」。参加人数は座席が要る人（選手5。答えていない保護者は数えない）', /参加人数5\/座席数6/.test(bar2) && !/行き/.test(bar2), bar2);
 
 
 // ---- 座席の割り当ても行き・帰りに分ける（2026-12-17「割り当ても分ける。行き帰りが同じ場合はひとつで」） ----
@@ -144,7 +146,7 @@ chk('帰り: 行きのみの車は出ず、まだ帰りを決めていなけれ�
   di.active === '帰り' && di.cars.length === 1 && di.cars[0] === '保護者 一' && di.seated.includes('選手 1') && di.seated.includes('選手 2') &&
   di.dock.includes('選手 3') && di.dock.includes('保護者 二') && /行きと同じ/.test(note), JSON.stringify({ di, note }));
 const barFrom = await page.evaluate(() => document.getElementById('assignment-stats-bar-nav').innerText.replace(/\s+/g, ''));
-chk('帰りの集計は「帰り｜車両1…座席数3」', /^帰り｜車両1｜参加人数\d+\/座席数3/.test(barFrom), barFrom);
+chk('帰りの集計は「帰り｜車両1｜参加人数6（選手5＋行きのみの車の運転手）｜座席数3」', /^帰り｜車両1｜参加人数6\/座席数3/.test(barFrom), barFrom);
 // 帰り: 選手2 を外して 選手3 を乗せる
 await page.evaluate(() => {
   const A = FCOjima.Carpool.Assignment;
