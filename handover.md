@@ -9,6 +9,21 @@ E2E テストは `tests/e2e/`（`README.md`）。このファイルは新しい�
 
 ---
 
+## 2026-12-17 予定を消したときの後片付け・壊れた座席データで画面が止まる
+
+**ユーザー**: 「改善を続けて」。#148 の「直していない」から判断の要らないものを直した。
+
+- **予定を消すと、帯同指導者（`coachAssignments`）と当番（`dutyAssignments`）の割り当ても消す**（`calendar.js` の `deleteEvent`）。
+  以前は出欠・配車（`eventData`）だけ消して残っていた。消せるのはルールで書ける人だけ（`coach_plan`・`duty`）なので、権限のない人は送らない（残る）。
+  画面への影響はなかった（予定の ID で引くだけ）が、データが溜まり続けていた。`DB.deleteCoachAssignment` を追加
+- **座席の割り当ての保存データに知らない座席の種類（`" ]` を含むなど）があると、割り当ての画面が止まった**（`querySelector` の例外。読み込み中のまま）。
+  座席の種類は `助手席`・`中列`・`後列`、番号は数字だけを使い、それ以外は無視する（その人は配置待ちに出る）。兄弟児などの席の種類も同じ。
+  保存データは承認済みなら誰でも書き込めるので、`CSS.escape` ではなく決まった値だけ通す形にした
+- E2E: `t-evdelete`（3項目。直す前のコードでは割り当ての画面が開かずタイムアウト）。一式 63ファイル・840項目。
+  キャッシュバスト: `calendar.js`・`db.js`・`assignment.js` → `?v=20261217d`
+
+---
+
 ## 2026-12-17 座席の割り当ても行き・帰りに分ける
 
 **ユーザー**: 「割り当ても分ける。行き帰りが同じ場合はひとつで。行きかえりで分けるとしても、必要最小限の変更で」。
@@ -90,9 +105,9 @@ E2E テストは `tests/e2e/`（`README.md`）。このファイルは新しい�
 - 割り当ての画面の「参加人数」は出席した選手の保護者も数え、席が要る人（`seatNeeders`）は数えない（保護者が乗るかは運用の判断）
 - 名簿にない名前が座席に残っても知らせない
 - まとめて追加の ID（`base + i`）は数ミリ秒のうちに2回保存すると重なりうる・同じ日の重複の確認をしない
-- 予定を消しても `coachAssignments`・`dutyAssignments` が残る
+- ~~予定を消しても `coachAssignments`・`dutyAssignments` が残る~~ → 2026-12-17 に消すようにした
 - 使われていない関数（`shareAttendanceStatus`・`setAllMembersStatus`・`startBulkEdit`・`shareCarInfo`・`createCarRequestMessage`）
-- 座席の種類を `querySelector` に入れるとき `CSS.escape` していない（変な値が保存されたときだけ）
+- ~~座席の種類を `querySelector` に入れるとき `CSS.escape` していない~~ → 2026-12-17 に決まった値だけ通すようにした（変な値で画面が止まっていた）
 
 キャッシュバスト: `assignment.js`・`carprovision.js`・`overview.js`・`playermove.js`・`storage.js`・`utils.js`・`bulkadd.js`・`home.js`・`myevents.js`・`venues.js` → `?v=20261213a`
 

@@ -2441,8 +2441,12 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
             ? matchedAssignment
             : existingAssignments.find(a => String(a.carIndex) === String(carIndex));
         if (carAssignment && carAssignment.seats) {
+            // 保存データの座席の種類・番号は誰でも書き込めるので、知らない値は使わない
+            // （" などを含む値を querySelector に入れると例外で座席の画面が止まった。2026-12-17）
+            const SEAT_TYPES = ['助手席', '中列', '後列'];
             Object.keys(carAssignment.seats).forEach(seatType => {
-                const seatIndices = Object.keys(carAssignment.seats[seatType]);
+                if (SEAT_TYPES.indexOf(seatType) === -1 || !carAssignment.seats[seatType] || typeof carAssignment.seats[seatType] !== 'object') return;
+                const seatIndices = Object.keys(carAssignment.seats[seatType]).filter(i => /^\d+$/.test(i));
                 seatIndices.forEach(seatIndex => {
                     const person = carAssignment.seats[seatType][seatIndex];
                     if (person) {
@@ -2470,7 +2474,7 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
                 self.setSeatOccupant(seat, ep.name);
             };
             pending = pending.filter(function(ep) {
-                if (!ep.seatType) return true;
+                if (!ep.seatType || ['助手席', '中列', '後列'].indexOf(ep.seatType) === -1) return true;
                 var seat = carLayout.querySelector('.seat[data-seat-type="' + ep.seatType + '"][data-seat-index="' + (parseInt(ep.seatIndex, 10) || 0) + '"]:not(.filled)');
                 if (!seat) return true;
                 placeAt(seat, ep);
