@@ -530,6 +530,29 @@ FCOjima.Utils = FCOjima.Utils || {};
     };
 
     /**
+     * 行き・帰りそれぞれの乗車可能な席（2026-12-17 ユーザーの判断「向きごとに数える」）。
+     * 行きのみ（to）の車は帰りに、帰りのみ（from）の車は行きに数えない。以前は往復と同じに数え、帰りの席が足りなくても分からなかった
+     * @param {Array} cars - 提供できる車（Utils.availableCars）
+     * @returns {{to:number, from:number, oneWay:boolean, seats:number}} seats は少ない方（両方そろって足りるかの判定に使う）
+     */
+    Utils.directionSeats = function(cars) {
+        var to = 0, from = 0, oneWay = false;
+        (cars || []).forEach(function(car) {
+            if (!car || car.canDrive === 'no') return;
+            var n = Utils.carOpenSeats(car);
+            if (car.canDrive === 'to') { to += n; oneWay = true; }
+            else if (car.canDrive === 'from') { from += n; oneWay = true; }
+            else { to += n; from += n; }
+        });
+        return { to: to, from: from, oneWay: oneWay, seats: Math.min(to, from) };
+    };
+
+    /** 席の数の表示: 往復だけなら「6」、行きのみ・帰りのみの車があれば「行き 6・帰り 4」 */
+    Utils.directionSeatsText = function(ds, sep) {
+        return ds.oneWay ? '行き ' + ds.to + (sep || '・') + '帰り ' + ds.from : String(ds.seats);
+    };
+
+    /**
      * 運転者（保護者）の家庭の兄弟児を返す。家庭 = その保護者と、同じ子供に紐づいている保護者
      * （父と母がそれぞれ登録していても、どちらに登録した兄弟児も呼び出せるように）
      * @param {Array} members
@@ -817,7 +840,9 @@ FCOjima.Utils = FCOjima.Utils || {};
         eventData = eventData || {};
         var regs = eventData.carRegistrations || [];
         var cars = Utils.availableCars(eventData);
-        var seats = cars.reduce(function(sum, car) { return sum + Utils.carOpenSeats(car); }, 0);
+        // 行きのみ・帰りのみの車があれば、席は向きごとに数えて少ない方（seats）で足りるかを見る
+        var ds = Utils.directionSeats(cars);
+        var seats = ds.seats;
         var need = Utils.seatNeeders(eventData, coachMembers);
         var seated = Utils.seatedNames(eventData);
         return {
@@ -825,6 +850,9 @@ FCOjima.Utils = FCOjima.Utils || {};
             totalCars: regs.length,
             cars: cars.length,
             seats: seats,
+            seatsTo: ds.to,
+            seatsFrom: ds.from,
+            oneWay: ds.oneWay,
             need: need.length,
             assigned: (function() {
                 var keys = new Set(); seated.forEach(function(n) { keys.add(Utils.normalizeName(n)); });

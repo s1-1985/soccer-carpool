@@ -380,7 +380,9 @@ FCOjima.Carpool.Overview = FCOjima.Carpool.Overview || {};
                     <div class="ov-body">
                         <div class="ov-title">車両</div>
                         <div class="ov-main">${availableCars}<span class="ov-of">/${totalCars}</span></div>
-                        <div class="ov-sub">乗車可能 <strong>${totalSeats}</strong>席</div>
+                        <div class="ov-sub">${st.oneWay
+                            ? `乗車可能 行き <strong>${st.seatsTo}</strong>・帰り <strong>${st.seatsFrom}</strong>席`
+                            : `乗車可能 <strong>${totalSeats}</strong>席`}</div>
                     </div>
                     <div class="ov-arrow">›</div>
                 </a>

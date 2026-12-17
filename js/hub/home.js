@@ -292,10 +292,12 @@ FCOjima.Hub.Home = FCOjima.Hub.Home || {};
                     // まだ誰も「参加」と答えていなければ、席・割り当ては「0/0」ではなく回答待ちと出す
                     (st.need === 0
                         ? chip('', st.cars ? '車 ' + st.cars + '台・参加の回答待ち' : '配車は参加の回答待ち')
-                        : chip(seatState, '車の席 ' + st.seats + '/' + st.need) + chip(assignState, '割り当て ' + st.assigned + '/' + st.need)) +
+                        : (st.oneWay
+                            ? chip(st.seatsTo >= st.need ? 'ok' : 'warn', '行きの席 ' + st.seatsTo + '/' + st.need) + chip(st.seatsFrom >= st.need ? 'ok' : 'warn', '帰りの席 ' + st.seatsFrom + '/' + st.need)
+                            : chip(seatState, '車の席 ' + st.seats + '/' + st.need)) + chip(assignState, '割り当て ' + st.assigned + '/' + st.need)) +
                     '</span></button>';
             }).join('') +
-            '<p class="hh-note">「車の席」は乗れる席の数／座席が要る人（参加・帯同指導者）。押すと予定の詳細（帯同指導者・参加の入れ替えもそこから）</p></section>';
+            '<p class="hh-note">「車の席」は乗れる席の数／座席が要る人（参加・帯同指導者）。行きのみ・帰りのみの車があれば行きと帰りに分けて出す。押すと予定の詳細（帯同指導者・参加の入れ替えもそこから）</p></section>';
     }
 
 })(window.FCOjima);
