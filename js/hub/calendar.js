@@ -1589,6 +1589,15 @@ FCOjima.Hub.Calendar = FCOjima.Hub.Calendar || {};
                     console.warn('Firestoreイベントデータ削除失敗:', e);
                 });
             }
+            // 帯同指導者・当番の割り当ても消す（残ったままになっていた。権限のある人だけ。ない人はルールで拒否されるので送らない）
+            var Auth = FCOjima.Auth;
+            if (FCOjima.DB && FCOjima.DB.deleteCoachAssignment && Auth && Auth.can && Auth.can('coach_plan')) {
+                FCOjima.DB.deleteCoachAssignment(eventId).catch(function(e) { console.warn('帯同指導者の割り当ての削除失敗:', e); });
+            }
+            if (FCOjima.DB && FCOjima.DB.deleteDutyAssignment && Auth && Auth.can && Auth.can('duty')) {
+                FCOjima.DB.deleteDutyAssignment(eventId).catch(function(e) { console.warn('当番の割り当ての削除失敗:', e); });
+                app.Hub.dutyAssignments = (app.Hub.dutyAssignments || []).filter(function(a) { return String(a.eventId) !== String(eventId); });
+            }
 
             this.renderCalendar();
             this.renderEventsList();

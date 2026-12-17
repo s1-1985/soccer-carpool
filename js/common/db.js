@@ -811,6 +811,11 @@ FCOjima.DB = FCOjima.DB || {};
         await Collections.dutyAssignments().doc(String(eventId)).set(data);
     };
 
+    /** 予定を消したときに、その予定の帯同指導者の記録も消す */
+    DB.deleteCoachAssignment = async function(eventId) {
+        await coachAssignmentsCol().doc(String(eventId)).delete();
+    };
+
     DB.deleteDutyAssignment = async function(eventId) {
         await Collections.dutyAssignments().doc(String(eventId)).delete();
     };
