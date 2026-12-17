@@ -653,7 +653,7 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         }
         box.innerHTML = '';
         var msg = document.createElement('span');
-        msg.textContent = '⚠ 割り当てた後にこの予定の対象でなくなった人が座席に残っています（帯同指導者から外れた監督・コーチ、出欠が未回答に戻った選手など）: ' + names.join('、');
+        msg.textContent = '⚠ 割り当てた後にこの予定の対象でなくなった人が座席に残っています（帯同指導者から外れた監督・コーチ、出欠が未回答に戻った選手、名簿から消した人など）: ' + names.join('、');
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'seat-absent-clear-btn';
@@ -2681,9 +2681,16 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         }
     };
 
-    /** 座席にいるが、いまはこの予定の対象ではないメンバーか（荷物・メンバーでない人は対象外にしない） */
+    /**
+     * 座席にいるが、いまはこの予定の対象ではない人か（荷物・兄弟児などは対象外にしない）。
+     * 名簿にない名前（メンバーから消した人など）も対象外にする（2026-12-17 ユーザーの判断「対象外と知らせる」。
+     * 以前は名簿にない名前は何も知らせず座席に残っていた）。車提供で名前を入れた運転手は対象者に入っているので対象外にならない
+     */
     Assignment._isOutsideEvent = function(name) {
-        if (!name || name === '荷物' || !Assignment._memberByName(name)) return false;
+        if (!name || name === '荷物') return false;
+        // 名簿をまだ読み込んでいなければ決めない（全員が対象外に見えてしまう）
+        if (!(app.Carpool.members || []).length) return false;
+        if (!Assignment._memberByName(name) && Assignment._isExtraPassengerName(name)) return false;
         return !Assignment.getEventFilteredMembers().some(function(m) { return m.name === name; });
     };
 
