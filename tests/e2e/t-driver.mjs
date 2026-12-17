@@ -181,8 +181,10 @@ chk('再読み込みしても運転手・車の名前・座席・配置待ちが
 const owners = d.carRegistrations.map(c => (c.owner || c.parent) + '>' + c.parent);
 chk('保存: どちらの車も持ち主と運転手が分かれて残る', JSON.stringify(owners) === JSON.stringify(['一年 母>祖父 太郎', '祖父 太郎>二年 父']), JSON.stringify(owners));
 const bar = await page.evaluate(() => (document.getElementById('assignment-stats-bar-nav') || document.getElementById('assignment-stats-bar-fs')).textContent.replace(/\s+/g, ''));
-// 参加者: 監督2（帯同指導者未定）・選手2・母（持ち主・配置待ち）・役員（座席）・祖父/二年父は運転中
-chk('参加人数に、運転席から外れた持ち主・座席の役員も入る（運転中の人は除く）', /参加人数6\//.test(bar), bar);
+// 参加人数 = 座席が要る人（概要・車提供の「必要 N席」と同じ。2026-12-17 から選手の保護者というだけでは数えない）:
+// 選手2・母（持ち主・配置待ち）・鈴木・役員（座席）。祖父/二年父は運転中
+const needNow = await page.evaluate(() => FCOjima.Carpool.seatNeeders());
+chk('参加人数に、運転席から外れた持ち主・座席の役員も入る（運転中の人は除く。座席が要る人と同じ数）', /参加人数5\//.test(bar) && needNow.length === 5 && needNow.includes('一年 母') && needNow.includes('役員 花子'), bar + ' ' + JSON.stringify(needNow));
 
 // 11) キャンバスモードのタップ（人を選んでから運転席をタップ）
 await page.evaluate(() => {

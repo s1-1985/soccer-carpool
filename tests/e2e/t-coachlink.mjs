@@ -49,7 +49,8 @@ const openAssign = async (page, ev) => {
   const top = await page.evaluate(() => document.getElementById('assignment-event-info').textContent.replace(/\s+/g, ''));
   chk('ページ上部の予定の欄に「🧢 帯同指導者 鈴木 コーチ」', /🧢帯同指導者鈴木コーチ/.test(top), top);
   const bar = await page.evaluate(() => (document.getElementById('assignment-stats-bar-nav') || document.getElementById('assignment-stats-bar-fs')).textContent.replace(/\s+/g, ''));
-  chk('参加人数は 選手2＋帯同指導者1＋保護者兼任のコーチ1（運転する母は除く）', /参加人数4\//.test(bar), bar);
+  // 2026-12-17 から選手の保護者というだけでは数えない（保護者兼任のコーチも、担当でなく出欠で答えていなければ数えない）
+chk('参加人数は 選手2＋帯同指導者1（運転する母・担当でない保護者兼任のコーチは除く）', /参加人数3\//.test(bar), bar);
   // 鈴木を座席へ
   await page.evaluate(() => {
     const A = FCOjima.Carpool.Assignment;
