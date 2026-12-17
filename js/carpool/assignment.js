@@ -380,6 +380,55 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         return (app.Carpool.appData.carRegistrations || []).filter(function(c) { return c.canDrive !== 'no'; });
     };
 
+    // ---- 行き・帰り（2026-12-17 ユーザーの判断「割り当ても分ける。行き帰りが同じ場合はひとつで」） ----
+    // 行きのみ・帰りのみの車があるときだけ、行き（assignments）と帰り（assignmentsFrom）の座席表を切り替える。
+    // ない予定は今までどおり1つの表（_dir = ''）。carIndex は向きに関係なく _availableCars() の並びのまま
+    Assignment._dir = '';
+    /** その向きで表示する車か（行きでは帰りのみの車を、帰りでは行きのみの車を出さない） */
+    Assignment._shownCar = function(car) {
+        var d = Assignment._dir;
+        return !d || !car || !((d === 'to' && car.canDrive === 'from') || (d === 'from' && car.canDrive === 'to'));
+    };
+    /** いまの向きの保存先 */
+    Assignment._asgKey = function() { return Assignment._dir === 'from' ? 'assignmentsFrom' : 'assignments'; };
+    /** 行き・帰りを切り替える（保存は座席を動かしたときと同じく、操作したときだけ） */
+    Assignment.setDirection = function(dir) {
+        if (dir === Assignment._dir) return;
+        Assignment._dir = dir;
+        Assignment.updateAssignments();
+    };
+    /** 行き・帰りの切り替えボタン（片道の車があるときだけ出す） */
+    Assignment._renderDirectionToggle = function() {
+        var box = document.getElementById('direction-toggle');
+        var carsContainer = document.getElementById('cars-container');
+        if (!Assignment._dir) { if (box) box.style.display = 'none'; return; }
+        if (!box) {
+            if (!carsContainer || !carsContainer.parentNode) return;
+            box = document.createElement('div');
+            box.id = 'direction-toggle';
+            box.className = 'direction-toggle';
+            carsContainer.parentNode.insertBefore(box, carsContainer);
+        }
+        box.style.display = '';
+        box.innerHTML = '';
+        [['to', '行き'], ['from', '帰り']].forEach(function(d) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.dataset.dir = d[0];
+            b.className = 'direction-btn' + (Assignment._dir === d[0] ? ' active' : '');
+            b.textContent = d[1];
+            b.addEventListener('click', function() { Assignment.setDirection(d[0]); });
+            box.appendChild(b);
+        });
+        var note = document.createElement('span');
+        note.className = 'direction-note';
+        var a = app.Carpool.appData;
+        note.textContent = Assignment._dir === 'from' && !(a.assignmentsFrom && a.assignmentsFrom.length)
+            ? '帰りはまだ行きと同じ並びです（動かすと帰りだけ変わります）'
+            : '行きのみ・帰りのみの車があるので、行きと帰りを分けて決めます';
+        box.appendChild(note);
+    };
+
     /** メンバーでない運転手（車提供で名前を直接入力した人）を、メンバー帯などで扱う形にする */
     Assignment._manualPerson = function(name) {
         return { id: 'driver:' + name, name: name, role: 'manual', _manual: true };
@@ -653,8 +702,12 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         document.querySelectorAll('.seat:not(.driver-seat)').forEach(function(seat) {
             Assignment.clearSeat(seat);
         });
-        app.Carpool.appData.assignments = [];
-        app.Carpool.saveData();
+        // 帰りは空の表として残す（消すと「まだ行きと同じ」に戻り、行きの並びが出てしまう）
+        if (Assignment._dir === 'from') Assignment.saveAssignments();
+        else {
+            app.Carpool.appData.assignments = [];
+            app.Carpool.saveData();
+        }
         // 座席も描き直す（メンバー外の人＝兄弟児などの席が、リセット直後だけ画面から消えていた）
         Assignment.updateAssignments();
         UI.showAlert('座席割り当てをリセットしました。');
@@ -870,8 +923,9 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
             return;
         }
         
-        // 運転可能な保護者リスト
+        // 運転可能な保護者リスト（並びは carIndex のまま。行き・帰りに分けているときは、いまの向きで走らない車の席は使わない）
         const drivers = carRegistrations.filter(reg => reg.canDrive !== 'no');
+        const shownCars = drivers.filter(function(d) { return Assignment._shownCar(d); });
         
         if (drivers.length === 0) {
             UI.showAlert('運転可能な保護者がいません');
@@ -904,7 +958,7 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         // ドライバー名セット
         // 名前の書き方の違い（空白など）は同じ人とみなす（運転手「小川恵」を、名簿の「小川 恵」として別の席にも乗せていた。2026-12-04）
         var NN = app.Utils.normalizeName;
-        var driverNameSet = new Set(drivers.map(function(d) { return NN(d.parent); }));
+        var driverNameSet = new Set(shownCars.map(function(d) { return NN(d.parent); }));
 
         // 非ドライバーのスタッフ（重複排除）
         var seenStaff = new Set();
@@ -923,7 +977,8 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         console.log(`非ドライバーの参加確定保護者: ${uniqueParents.length}人`);
 
         // 割り当てリセット
-        app.Carpool.appData.assignments = [];
+        var asgKey = Assignment._asgKey();
+        app.Carpool.appData[asgKey] = [];
 
         // ── Step1: 選手を「女子→男子」「学年順」でソート ──
         var gradeOrder = { '年少': 0, '年中': 1, '年長': 2, '1': 3, '2': 4, '3': 5, '4': 6, '5': 7, '6': 8 };
@@ -941,6 +996,7 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         // ── Step2: 各車の座席プールを構築 ──
         var carSeatPools = drivers.map(function(driver) {
             var front = [], middle = [], back = [];
+            if (!Assignment._shownCar(driver)) return { front: front, middle: middle, back: back };
             for (var i = 0; i < (driver.frontSeat || 0); i++) front.push({ type: '助手席', index: i });
             for (var i = 0; i < (driver.middleSeat || 0); i++) middle.push({ type: '中列', index: i });
             for (var i = 0; i < (driver.backSeat || 0); i++) back.push({ type: '後列', index: i });
@@ -1088,10 +1144,11 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
 
         // ── Step5: 結果を保存 ──
         drivers.forEach(function(driver, ci) {
+            if (!Assignment._shownCar(driver)) return;
             var entry = { carIndex: ci, driver: driver.parent, seats: carSeatsAssigned[ci] };
             var owner = app.Utils.carOwner(driver);
             if (owner) entry.owner = owner;
-            app.Carpool.appData.assignments.push(entry);
+            app.Carpool.appData[asgKey].push(entry);
         });
 
         // targetPlayers を残り分に更新（通知用）。乗れなかった指導者・保護者も数える
@@ -1158,8 +1215,8 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
             assignments.push(entry);
         });
         
-        // 割り当て結果を保存
-        app.Carpool.appData.assignments = assignments;
+        // 割り当て結果を保存（行き・帰りに分けているときは、いまの向きの表へ）
+        app.Carpool.appData[Assignment._asgKey()] = assignments;
         
         // データ保存
         app.Carpool.saveData();
@@ -1273,7 +1330,7 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         console.log('割り当て結果を共有します...');
         
         // 割り当て結果をテキスト形式で生成
-        let message = '【乗車割り当て】\n';
+        let message = '【乗車割り当て' + (Assignment._dir === 'from' ? '（帰り）' : Assignment._dir === 'to' ? '（行き）' : '') + '】\n';
         
         // イベント情報を取得
         const event = Storage.getSelectedEvent();
@@ -2221,12 +2278,18 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         
         console.log(`利用可能な車両数: ${availableCars.length}台`);
         
-        // 既存の配置データを取得
-        const existingAssignments = app.Carpool.appData.assignments || [];
+        // 行きのみ・帰りのみの車があれば、行き・帰りを切り替えて決める（なければ1つの表）
+        if (!availableCars.some(function(c) { return c.canDrive === 'to' || c.canDrive === 'from'; })) Assignment._dir = '';
+        else if (!Assignment._dir) Assignment._dir = 'to';
+        Assignment._renderDirectionToggle();
+
+        // 既存の配置データを取得（帰りをまだ保存していなければ行きと同じ並び）
+        const existingAssignments = app.Utils.directionAssignments(app.Carpool.appData, Assignment._dir === 'from' ? 'from' : 'to');
         const matched = Assignment._matchAssignmentsToCars(availableCars, existingAssignments);
         
-        // 車両ごとに配置レイアウトを作成
+        // 車両ごとに配置レイアウトを作成（いまの向きで走らない車は出さない。carIndex はそのまま）
         availableCars.forEach((car, carIndex) => {
+            if (!Assignment._shownCar(car)) return;
             const carLayout = this.createCarLayout(car, carIndex, existingAssignments, matched[carIndex]);
             carsContainer.appendChild(carLayout);
         });
@@ -2916,7 +2979,8 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
 
         // 運転手名セット・車両数
         var carRegistrations = app.Carpool.appData.carRegistrations || [];
-        var availableCars = carRegistrations.filter(function(c) { return c.canDrive !== 'no'; });
+        // 行き・帰りに分けているときは、いまの向きで走る車だけ
+        var availableCars = carRegistrations.filter(function(c) { return c.canDrive !== 'no' && Assignment._shownCar(c); });
         var driverNames = new Set(availableCars.map(function(c) { return app.Utils.normalizeName(c.parent); }));
         var carCount = availableCars.length;
 
@@ -2930,8 +2994,6 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         var totalSeats = availableCars.reduce(function(sum, car) {
             return sum + Utils.carOpenSeats(car);
         }, 0);
-        // 行きのみ・帰りのみの車があれば、座席数は行き・帰りに分けて出す（空席は配置表の席で数える）
-        var ds = Utils.directionSeats(availableCars);
 
         // 配置済（荷物・兄弟児などを除く）
         var assignedCount = 0;
@@ -2950,9 +3012,10 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
         });
 
         var html =
+            (Assignment._dir ? '<span class="stats-item stats-dir">' + (Assignment._dir === 'from' ? '帰り' : '行き') + '</span><span class="stats-sep">｜</span>' : '') +
             '<span class="stats-item"><span class="stats-label">車両</span><span class="stats-value">' + carCount + '</span></span>' +
             '<span class="stats-sep">｜</span>' +
-            '<span class="stats-item"><span class="stats-label">参加人数</span><span class="stats-value">' + participantCount + '</span><span class="stats-label">/座席数</span><span class="stats-value">' + Utils.directionSeatsText(ds, ' ') + '</span></span>' +
+            '<span class="stats-item"><span class="stats-label">参加人数</span><span class="stats-value">' + participantCount + '</span><span class="stats-label">/座席数</span><span class="stats-value">' + totalSeats + '</span></span>' +
             '<span class="stats-sep">｜</span>' +
             '<span class="stats-item"><span class="stats-label">配置済</span><span class="stats-value">' + assignedCount + '</span></span>' +
             '<span class="stats-sep">｜</span>' +
@@ -3294,7 +3357,7 @@ FCOjima.Carpool.Assignment = FCOjima.Carpool.Assignment || {};
 
             var infoRows = [
                 { label: '日時', value: Utils.formatDateForDisplay(event.date) + (event.startTime ? '　' + event.startTime + '〜' : '') },
-                { label: 'イベント名', value: event.title || '' },
+                { label: 'イベント名', value: (event.title || '') + (Assignment._dir === 'from' ? '（帰り）' : Assignment._dir === 'to' ? '（行き）' : '') },
                 { label: '集合時間', value: event.departureTime || '未設定' },
                 { label: '集合場所', value: event.meetingPlace || '未設定' },
                 { label: '会場', value: event.venue || '未設定' }

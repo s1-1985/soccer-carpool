@@ -108,23 +108,26 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
             var patch = { attendance: list };
             if (seatsOut) {
                 seatsOut.length = 0; // トランザクションはやり直されることがあるので毎回数え直す
-                var moved = false;
-                var asg = (data && Array.isArray(data.assignments) ? data.assignments : []).map(function(a) {
-                    if (!a || !a.seats) return a;
-                    var seats = {};
-                    Object.keys(a.seats).forEach(function(type) {
-                        seats[type] = Object.assign({}, a.seats[type] || {});
-                        Object.keys(seats[type]).forEach(function(i) {
-                            if (seats[type][i] === member.name) {
-                                seatsOut.push({ carIndex: a.carIndex, driver: a.driver || '', type: type, index: i });
-                                delete seats[type][i];
-                                moved = true;
-                            }
+                // 行きの表（assignments）と帰りの表（assignmentsFrom。行きのみ・帰りのみの車がある予定だけ）の両方から外す
+                ['assignments', 'assignmentsFrom'].forEach(function(field) {
+                    var moved = false;
+                    var asg = (data && Array.isArray(data[field]) ? data[field] : []).map(function(a) {
+                        if (!a || !a.seats) return a;
+                        var seats = {};
+                        Object.keys(a.seats).forEach(function(type) {
+                            seats[type] = Object.assign({}, a.seats[type] || {});
+                            Object.keys(seats[type]).forEach(function(i) {
+                                if (seats[type][i] === member.name) {
+                                    seatsOut.push({ field: field, carIndex: a.carIndex, driver: a.driver || '', type: type, index: i });
+                                    delete seats[type][i];
+                                    moved = true;
+                                }
+                            });
                         });
+                        return Object.assign({}, a, { seats: seats });
                     });
-                    return Object.assign({}, a, { seats: seats });
+                    if (moved) patch[field] = asg;
                 });
-                if (moved) patch.assignments = asg;
             }
             // 出欠ページで参加者から外していた人なら、その記録も消す（参加者に戻す）
             if (flags) flags.wasRemoved = false; // トランザクションはやり直されることがあるので毎回決め直す
@@ -160,10 +163,12 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
                 if (removed.indexOf(member.name) === -1) removed.push(member.name);
                 patch.attendanceRemoved = removed;
             }
-            if (seats && seats.length && data && Array.isArray(data.assignments)) {
-                var asg = data.assignments.map(function(a) { return a ? JSON.parse(JSON.stringify(a)) : a; });
+            if (seats && seats.length && data) ['assignments', 'assignmentsFrom'].forEach(function(field) {
+                if (!Array.isArray(data[field])) return;
+                var asg = data[field].map(function(a) { return a ? JSON.parse(JSON.stringify(a)) : a; });
                 var back = false;
                 seats.forEach(function(st) {
+                    if ((st.field || 'assignments') !== field) return;
                     var a = asg.filter(function(x) { return x && String(x.carIndex) === String(st.carIndex) && (x.driver || '') === st.driver; })[0];
                     if (!a) return;
                     a.seats = a.seats || {};
@@ -172,8 +177,8 @@ FCOjima.PlayerMove = FCOjima.PlayerMove || {};
                     a.seats[st.type][st.index] = member.name;
                     back = true;
                 });
-                if (back) patch.assignments = asg;
-            }
+                if (back) patch[field] = asg;
+            });
             return patch;
         });
     }

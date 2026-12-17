@@ -797,17 +797,47 @@ FCOjima.Utils = FCOjima.Utils || {};
         return result;
     };
 
-    /** 今ある車の座席に割り当てられている人の名前（運転手を除く） */
-    Utils.seatedNames = function(eventData) {
+    /** 行きのみ・帰りのみの車があるか（あれば座席の割り当てを行き・帰りに分ける） */
+    Utils.hasOneWayCars = function(eventData) {
+        return Utils.availableCars(eventData).some(function(c) { return c.canDrive === 'to' || c.canDrive === 'from'; });
+    };
+
+    /**
+     * その向きの保存済みの座席の割り当て。帰り（assignmentsFrom）をまだ保存していなければ行き（assignments）と同じ
+     * （2026-12-17 ユーザーの判断「割り当ても分ける。行き帰りが同じ場合はひとつで」）
+     * @param {string} dir - 'to' | 'from'
+     */
+    Utils.directionAssignments = function(eventData, dir) {
+        eventData = eventData || {};
+        if (dir === 'from' && Array.isArray(eventData.assignmentsFrom) && eventData.assignmentsFrom.length) return eventData.assignmentsFrom;
+        return eventData.assignments || [];
+    };
+
+    /** その向きで走る車の座席に割り当てられている人の名前（運転手を除く）。dir を省くと行き */
+    function seatedIn(eventData, dir) {
         var seated = new Set();
-        Utils.matchAssignmentsToCars(Utils.availableCars(eventData), (eventData && eventData.assignments) || []).forEach(function(a) {
+        var cars = Utils.availableCars(eventData);
+        Utils.matchAssignmentsToCars(cars, Utils.directionAssignments(eventData, dir)).forEach(function(a, ci) {
             if (!a || !a.seats) return;
+            var cd = cars[ci] && cars[ci].canDrive;
+            if ((dir === 'from' && cd === 'to') || (dir !== 'from' && cd === 'from')) return;
             Object.keys(a.seats).forEach(function(type) {
                 var row = a.seats[type] || {};
                 Object.keys(row).forEach(function(i) { if (row[i]) seated.add(row[i]); });
             });
         });
         return seated;
+    }
+
+    /**
+     * 今ある車の座席に割り当てられている人の名前（運転手を除く）。
+     * 行きのみ・帰りのみの車があれば、行きと帰りの両方で席がある人だけ（片方だけでは「割り当て済み」にしない）
+     */
+    Utils.seatedNames = function(eventData) {
+        var to = seatedIn(eventData, 'to');
+        if (!Utils.hasOneWayCars(eventData)) return to;
+        var from = seatedIn(eventData, 'from');
+        return new Set(Array.from(to).filter(function(n) { return from.has(n); }));
     };
 
     /**
@@ -815,11 +845,23 @@ FCOjima.Utils = FCOjima.Utils || {};
      * @returns {{carIndex:number, driver:string}|null} driver = 運転している人（未定なら空）
      */
     Utils.carOf = function(eventData, name) {
+        // 行きのみ・帰りのみの車があれば、行きと帰りの車を分けて返す（同じ車なら今までどおり1つ）
+        if (Utils.hasOneWayCars(eventData)) {
+            var go = carIn(eventData, name, 'to');
+            var back = carIn(eventData, name, 'from');
+            if (!go && !back) return null;
+            if (go && back && go.carIndex === back.carIndex) return go;
+            return { carIndex: go ? go.carIndex : -1, driver: go ? go.driver : '', go: go, back: back, split: true };
+        }
+        return carIn(eventData, name, 'to');
+    };
+    function carIn(eventData, name, dir) {
         var cars = Utils.availableCars(eventData);
-        var matched = Utils.matchAssignmentsToCars(cars, (eventData && eventData.assignments) || []);
+        var matched = Utils.matchAssignmentsToCars(cars, Utils.directionAssignments(eventData, dir));
         for (var ci = 0; ci < cars.length; ci++) {
             var a = matched[ci];
             if (!a || !a.seats) continue;
+            if ((dir === 'from' && cars[ci].canDrive === 'to') || (dir !== 'from' && cars[ci].canDrive === 'from')) continue;
             var found = Object.keys(a.seats).some(function(type) {
                 var row = a.seats[type] || {};
                 return Object.keys(row).some(function(i) { return row[i] === name; });

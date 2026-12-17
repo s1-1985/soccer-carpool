@@ -867,9 +867,11 @@ FCOjima.Hub.Members = FCOjima.Hub.Members || {};
                 return copy;
             });
         }
-        if (Array.isArray(data.assignments)) {
+        // 行きの表と帰りの表（assignmentsFrom。行きのみ・帰りのみの車がある予定だけ）
+        ['assignments', 'assignmentsFrom'].forEach(function(field) {
+        if (Array.isArray(data[field])) {
             var touched = false;
-            var assignments = data.assignments.map(function(a) {
+            var assignments = data[field].map(function(a) {
                 if (!a) return a;
                 var copy = Object.assign({}, a);
                 if (copy.driver === oldName) { copy.driver = newName; touched = true; }
@@ -887,8 +889,9 @@ FCOjima.Hub.Members = FCOjima.Hub.Members || {};
                 }
                 return copy;
             });
-            if (touched) patch.assignments = assignments;
+            if (touched) patch[field] = assignments;
         }
+        });
         return patch;
     };
 

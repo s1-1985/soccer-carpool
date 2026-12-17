@@ -1888,3 +1888,28 @@ body.canvas-select-active #canvas-mode .driver-seat.driver-empty {
         padding: 36px 2px 28px;
     }
 }
+
+/* 行き・帰りの切り替え（行きのみ・帰りのみの車がある予定だけ。2026-12-17） */
+.direction-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin: 0 0 8px;
+}
+.direction-toggle .direction-btn {
+    padding: 6px 18px;
+    border: 2px solid #E8A200;
+    border-radius: 18px;
+    background: #fff;
+    color: #7a5a00;
+    font-weight: bold;
+    font-size: 14px;
+    box-shadow: none;
+    cursor: pointer;
+}
+.direction-toggle .direction-btn:hover { background: #fff6dc; box-shadow: none; }
+.direction-toggle .direction-btn.active,
+.direction-toggle .direction-btn.active:hover { background: #E8A200; color: #1C1600; }
+.direction-toggle .direction-note { font-size: 12px; color: #666; }
+.assignment-stats-bar .stats-dir { font-weight: bold; color: #7a5a00; }

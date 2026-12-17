@@ -386,6 +386,11 @@ FCOjima.Hub.MyEvents = FCOjima.Hub.MyEvents || {};
     /** 乗る車の表示（「🚗 加藤さんの車」）。決まっていなければ空 */
     MyEvents.carText = function(car) {
         if (!car) return '';
+        // 行きと帰りで車が違う（行きのみ・帰りのみの車がある予定。Utils.carOf）
+        if (car.split) {
+            var one = function(c) { return c ? (c.driver ? c.driver + 'さんの車' : (c.carIndex + 1) + '台目の車（運転手未定）') : '未定'; };
+            return '🚗 行き ' + one(car.go) + '・帰り ' + one(car.back);
+        }
         return car.driver ? '🚗 ' + car.driver + 'さんの車' : '🚗 ' + (car.carIndex + 1) + '台目の車（運転手未定）';
     };
 
